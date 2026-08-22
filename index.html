@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Study</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #222;
+    }
+
+    header {
+      background: #2563eb;
+      color: white;
+      padding: 25px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 32px;
+    }
+
+    main {
+      max-width: 700px;
+      margin: auto;
+      padding: 25px;
+    }
+
+    h2 {
+      color: #1e3a8a;
+    }
+
+    .subject {
+      background: white;
+      padding: 20px;
+      margin: 15px 0;
+      border-radius: 15px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 14px 20px;
+      border-radius: 10px;
+      font-size: 17px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .question {
+      background: white;
+      padding: 20px;
+      margin-top: 20px;
+      border-radius: 15px;
+    }
+
+    .answer {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: #eef2ff;
+      color: #222;
+      margin-top: 10px;
+    }
+
+    .answer:hover {
+      background: #dbeafe;
+    }
+
+    #result {
+      font-size: 22px;
+      font-weight: bold;
+      margin-top: 25px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>Simple Study</h1>
+  <p>Learn • Practice • Test • Improve</p>
+</header>
+
+<main>
+
+  <section id="home">
+    <h2>My Subjects</h2>
+
+    <div class="subject">
+      <h3>🚗 Driver's Permit</h3>
+      <p>Practice questions and tests for your driver's permit.</p>
+      <button onclick="startTest()">Take a Test</button>
+    </div>
+
+    <div class="subject">
+      <h3>📚 More Subjects Coming Soon</h3>
+      <p>You will eventually be able to add any subject you want.</p>
+    </div>
+  </section>
+
+  <section id="test" class="hidden">
+    <h2>🚗 Driver's Permit Test</h2>
+
+    <div id="questionArea"></div>
+
+    <div id="result"></div>
+
+    <button id="restartButton" class="hidden" onclick="startTest()">
+      Take Another Test
+    </button>
+
+    <button onclick="goHome()">Back to Subjects</button>
+  </section>
+
+</main>
+
+<script>
+
+const questions = [
+  {
+    question: "What should you do when approaching a stop sign?",
+    answers: [
+      "Slow down but keep going",
+      "Come to a complete stop",
+      "Speed up",
+      "Honk and continue"
+    ],
+    correct: 1
+  },
+
+  {
+    question: "What does a red traffic light normally mean?",
+    answers: [
+      "Stop",
+      "Speed up",
+      "Proceed without stopping",
+      "Change lanes"
+    ],
+    correct: 0
+  },
+
+  {
+    question: "Why is it important to check your mirrors while driving?",
+    answers: [
+      "To see what is happening around your vehicle",
+      "To make the car use less fuel",
+      "To make your headlights brighter",
+      "It is not important"
+    ],
+    correct: 0
+  }
+];
+
+let currentQuestion = 0;
+let score = 0;
+
+function startTest() {
+  currentQuestion = 0;
+  score = 0;
+
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("test").classList.remove("hidden");
+  document.getElementById("result").innerHTML = "";
+  document.getElementById("restartButton").classList.add("hidden");
+
+  showQuestion();
+}
+
+function showQuestion() {
+
+  const question = questions[currentQuestion];
+
+  let html = `
+    <div class="question">
+      <h3>Question ${currentQuestion + 1} of ${questions.length}</h3>
+      <p>${question.question}</p>
+  `;
+
+  question.answers.forEach((answer, index) => {
+    html += `
+      <button class="answer" onclick="checkAnswer(${index})">
+        ${answer}
+      </button>
+    `;
+  });
+
+  html += "</div>";
+
+  document.getElementById("questionArea").innerHTML = html;
+}
+
+function checkAnswer(selected) {
+
+  if (selected === questions[currentQuestion].correct) {
+    score++;
+  }
+
+  currentQuestion++;
+
+  if (currentQuestion < questions.length) {
+    showQuestion();
+  } else {
+    finishTest();
+  }
+}
+
+function finishTest() {
+
+  document.getElementById("questionArea").innerHTML = "";
+
+  document.getElementById("result").innerHTML =
+    "You scored " + score + " out of " + questions.length + "!";
+
+  document.getElementById("restartButton").classList.remove("hidden");
+}
+
+function goHome() {
+
+  document.getElementById("test").classList.add("hidden");
+  document.getElementById("home").classList.remove("hidden");
+}
+
+</script>
+
+</body>
+</html>
