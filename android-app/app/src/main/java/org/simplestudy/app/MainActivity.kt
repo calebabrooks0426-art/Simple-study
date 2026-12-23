@@ -53,6 +53,7 @@ private data class RenderedPage(val bitmap: Bitmap?, val error: String? = null)
 
 class MainActivity : ComponentActivity() {
     private val libraryFolder: File get() = File(filesDir, "study_materials").apply { mkdirs() }
+    private val trashFolder: File get() = File(filesDir, "study_materials_trash").apply { mkdirs() }
     private val preferences by lazy { getSharedPreferences("simple_study_library", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
             var openedMaterial by remember { mutableStateOf<File?>(null) }
             var openedStudySet by remember { mutableStateOf<File?>(null) }
             var showPersonalization by remember { mutableStateOf(false) }
+            var showTrash by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf<String?>(null) }
             val materials = remember { mutableStateListOf<StudyFile>() }
 
@@ -110,6 +112,32 @@ class MainActivity : ComponentActivity() {
             )) {
                 Surface(Modifier.fillMaxSize(), color = PageBg) {
                     when {
+                        showTrash -> {
+                            RecentlyRemovedScreen(
+                                files = trashFolder.listFiles()?.filter { it.isFile }?.sortedBy { it.name.lowercase(Locale.getDefault()) } ?: emptyList(),
+                                onBack = { showTrash = false },
+                                onRestore = { trashed ->
+                                    var destination = File(libraryFolder, trashed.name)
+                                    if (destination.exists()) {
+                                        val base = trashed.nameWithoutExtension
+                                        val ext = trashed.extension.takeIf { it.isNotBlank() }?.let { ".${it}" } ?: ""
+                                        destination = File(libraryFolder, "${base}_restored_${System.currentTimeMillis()}${ext}")
+                                        val assignments = preferences.getStringSet("assignments:${trashed.name}", emptySet())?.toSet() ?: emptySet()
+                                        preferences.edit().putStringSet("assignments:${destination.name}", assignments).remove("assignments:${trashed.name}").apply()
+                                    }
+                                    if (trashed.renameTo(destination)) {
+                                        message = "Restored to My Study Materials. Its subject assignments were preserved."
+                                        showTrash = false
+                                    } else message = "Could not restore this material. It remains in Recently Removed."
+                                },
+                                onPermanentDelete = { trashed ->
+                                    if (trashed.delete()) {
+                                        preferences.edit().remove("assignments:${trashed.name}").remove(trashed.name).apply()
+                                        message = "The removed copy was permanently deleted from Simple Study. Original files in Android Files are not affected."
+                                    } else message = "Could not permanently delete this item."
+                                }
+                            )
+                        }
                         showPersonalization -> {
                             PersonalizationScreen(
                                 subjectNames = subjects.map { it.name },
@@ -189,7 +217,15 @@ class MainActivity : ComponentActivity() {
                                         .remove(item.file.name)
                                         .apply()
                                     refreshLibrary()
-                                }
+                                },
+                                onMasterRemove = { item ->
+                                    val destination = File(trashFolder, item.file.name)
+                                    if (!destination.exists() && item.file.renameTo(destination)) {
+                                        message = "Moved to Recently Removed. You can restore it later."
+                                        refreshLibrary()
+                                    } else message = "Could not move this material to Recently Removed."
+                                },
+                                onTrash = { showTrash = true }
                             )
                         }
                         else -> HomeScreen(materials.size, subjects, { selectedSubject = it }, { showPersonalization = true }) {
@@ -318,7 +354,9 @@ private fun SubjectScreen(
     onImport: () -> Unit,
     onOpen: (StudyFile) -> Unit,
     onAssign: (StudyFile, Subject) -> Unit,
-    onRemove: (StudyFile) -> Unit
+    onRemove: (StudyFile) -> Unit,
+    onMasterRemove: (StudyFile) -> Unit,
+    onTrash: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().background(StudyBlue).padding(18.dp)) {
@@ -331,6 +369,9 @@ private fun SubjectScreen(
             Text("Study Materials", style = MaterialTheme.typography.titleLarge, color = DeepBlue, fontWeight = FontWeight.Bold)
             Text("Keep your resources together for this subject.", color = Color(0xFF64748B))
             Button(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text("＋  Add materials to this subject") }
+            if (subject.key == "Library") {
+                OutlinedButton(onClick = onTrash, modifier = Modifier.fillMaxWidth()) { Text("Recently Removed / Trash") }
+            }
             message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (files.isEmpty()) {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
@@ -358,6 +399,7 @@ private fun SubjectScreen(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     var expanded by remember(item.file.name, subject.key) { mutableStateOf(false) }
                                     if (subject.key == "Library") {
+                                        var confirmMasterRemoval by remember(item.file.name) { mutableStateOf(false) }
                                         Box {
                                             TextButton(onClick = { expanded = true }) { Text("Assign to subject") }
                                             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -368,6 +410,16 @@ private fun SubjectScreen(
                                                     )
                                                 }
                                             }
+                                        }
+                                        TextButton(onClick = { confirmMasterRemoval = true }) { Text("Remove from My Study Materials") }
+                                        if (confirmMasterRemoval) {
+                                            AlertDialog(
+                                                onDismissRequest = { confirmMasterRemoval = false },
+                                                title = { Text("Move material to Recently Removed?") },
+                                                text = { Text("This removes the material from the master library and all subject lists, but keeps it in Simple Study's Recently Removed area so you can restore it. Its subject assignments are retained. The original file in Android Files is not deleted, and generated study sets are left untouched.") },
+                                                confirmButton = { TextButton(onClick = { confirmMasterRemoval = false; onMasterRemove(item) }) { Text("Move to Recently Removed") } },
+                                                dismissButton = { TextButton(onClick = { confirmMasterRemoval = false }) { Text("Cancel") } }
+                                            )
                                         }
                                     } else {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -392,6 +444,52 @@ private fun SubjectScreen(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun RecentlyRemovedScreen(
+    files: List<File>,
+    onBack: () -> Unit,
+    onRestore: (File) -> Unit,
+    onPermanentDelete: (File) -> Unit
+) {
+    var pendingDelete by remember { mutableStateOf<File?>(null) }
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().background(StudyBlue).padding(18.dp)) {
+            Text("‹ My Study Materials", color = Color.White, modifier = Modifier.clickable { onBack() })
+            Spacer(Modifier.height(10.dp))
+            Text("Recently Removed", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Items stay here until you restore them or deliberately delete them.", color = Color.White.copy(alpha = .92f))
+        }
+        if (files.isEmpty()) {
+            Text("Nothing in Recently Removed.", modifier = Modifier.padding(18.dp), color = DeepBlue)
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(files, key = { it.name }) { file ->
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            Text(file.name, color = DeepBlue, fontWeight = FontWeight.Bold)
+                            Text("Stored inside Simple Study. Your Android Files original is not affected.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { onRestore(file) }) { Text("Restore") }
+                                TextButton(onClick = { pendingDelete = file }) { Text("Permanently delete") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pendingDelete?.let { file ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Permanently delete this material?") },
+            text = { Text("This permanently deletes the copy stored in Simple Study and cannot be undone. It does not delete the original file in Android Files. Any generated study sets remain untouched.") },
+            confirmButton = { TextButton(onClick = { pendingDelete = null; onPermanentDelete(file) }) { Text("Permanently delete") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
+        )
     }
 }
 
