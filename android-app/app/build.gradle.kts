@@ -18,6 +18,54 @@ android {
         versionName = "0.1.2-preview"
     }
 
+    // Use the persistent private signing key in CI so future Preview APKs
+    // can update the installed app. The key is decoded only into build/,
+    // which is not committed to the repository.
+    val signingKeyBase64 = System.getenv("SIMPLE_STUDY_SIGNING_KEY_BASE64")
+    val signingStorePassword = System.getenv("SIMPLE_STUDY_SIGNING_STORE_PASSWORD")
+    val signingKeyAlias = System.getenv("SIMPLE_STUDY_SIGNING_KEY_ALIAS")
+    val signingKeyPassword = System.getenv("SIMPLE_STUDY_SIGNING_KEY_PASSWORD")
+
+    val signingValues = listOf(
+        signingKeyBase64,
+        signingStorePassword,
+        signingKeyAlias,
+        signingKeyPassword
+    )
+    val hasAnySigningValue = signingValues.any { !it.isNullOrBlank() }
+    val hasAllSigningValues = signingValues.all { !it.isNullOrBlank() }
+
+    if (hasAnySigningValue && !hasAllSigningValues) {
+        throw GradleException("Preview signing is only partially configured. Check the four GitHub Actions secrets.")
+    }
+
+    val previewSigningConfig = if (hasAllSigningValues) {
+        val keystoreFile = layout.buildDirectory.file("signing/simple-study-preview.p12").get().asFile
+        keystoreFile.parentFile.mkdirs()
+        keystoreFile.writeBytes(
+            java.util.Base64.getMimeDecoder().decode(signingKeyBase64)
+        )
+
+        signingConfigs.create("preview") {
+            storeFile = keystoreFile
+            storePassword = signingStorePassword
+            keyAlias = signingKeyAlias
+            keyPassword = signingKeyPassword
+            storeType = "PKCS12"
+        }
+    } else {
+        null
+    }
+
+    buildTypes {
+        getByName("debug") {
+            // Local builds without CI secrets keep Android's normal debug key.
+            if (previewSigningConfig != null) {
+                signingConfig = previewSigningConfig
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
     }
