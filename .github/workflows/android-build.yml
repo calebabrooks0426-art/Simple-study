@@ -31,7 +31,17 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build Simple Study APK
-        run: gradle -p android-app :app:assembleDebug
+        env:
+          SIMPLE_STUDY_SIGNING_KEY_BASE64: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_BASE64 }}
+          SIMPLE_STUDY_SIGNING_STORE_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_STORE_PASSWORD }}
+          SIMPLE_STUDY_SIGNING_KEY_ALIAS: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_ALIAS }}
+          SIMPLE_STUDY_SIGNING_KEY_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_PASSWORD }}
+        run: |
+          test -n "$SIMPLE_STUDY_SIGNING_KEY_BASE64"
+          test -n "$SIMPLE_STUDY_SIGNING_STORE_PASSWORD"
+          test -n "$SIMPLE_STUDY_SIGNING_KEY_ALIAS"
+          test -n "$SIMPLE_STUDY_SIGNING_KEY_PASSWORD"
+          gradle -p android-app :app:assembleDebug
 
       - name: Build minimal installation-test APK
         run: gradle -p android-app :installcheck:assembleDebug
