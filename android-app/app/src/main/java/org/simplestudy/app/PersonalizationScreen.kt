@@ -255,7 +255,7 @@ fun PersonalizationScreen(
         AlertDialog(
             onDismissRequest = { showTutorial = false },
             title = { Text("Personalize Your Learning") },
-            text = { Text("1. Add any location or school details you want.\n\n2. Set a general grade or learning level.\n\n3. Leave automatic alignment on to use those details as defaults where supported.\n\n4. Set a different level beside any subject without changing the others.\n\n5. Clear a subject level to use the general level again, or choose Restore automatic settings.\n\nThese settings are optional and can be changed later.") },
+            text = { Text("1. Choose your country and region, then add a city, county, district, or school if you want. Search suggestions appear only where the app has a supported reference; you can always type details manually.\n\n2. Set a general grade or learning level.\n\n3. Keep automatic curriculum alignment on to use verified standards where available. The app must clearly disclose when district-level standards are unavailable and fall back to a verified broader standard or your uploaded school curriculum materials.\n\n4. Set a different level beside each academic subject without changing the others.\n\n5. Driver's Ed Class is a separate optional checkbox for eligible learners; it is not an academic grade and does not rename the Driver's Permit folder.\n\n6. Clear a subject level to use the general level again, or choose Restore automatic settings.\n\nThese settings are optional and can be changed later without deleting your materials or progress.") },
             confirmButton = { TextButton(onClick = { showTutorial = false }) { Text("Got it") } }
         )
     }
