@@ -253,8 +253,10 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
             pageCount == 0 -> Text("This PDF could not be opened. It may be damaged or password-protected.", modifier = Modifier.padding(16.dp))
             else -> {
                 Text("Page ${currentPage + 1} of $pageCount • Pinch to zoom", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = DeepBlue)
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    PdfPage(file, currentPage, Modifier.fillMaxWidth().heightIn(max = maxHeight))
+                // Give the page the full space between the page label and navigation bar.
+                // PdfPage fits the complete PDF page inside these screen bounds.
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    PdfPage(file, currentPage, Modifier.fillMaxSize())
                 }
                 Row(
                     Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -300,24 +302,31 @@ private fun PdfPage(file: File, pageIndex: Int, modifier: Modifier = Modifier) {
         scale = (scale * zoom).coerceIn(1f, 4f)
         offset += pan
     }
-    Card(modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = RoundedCornerShape(12.dp)) {
-        when {
-            rendered == null -> Text("Loading page ${pageIndex + 1}…", Modifier.padding(16.dp))
-            rendered?.bitmap != null -> Image(
-                bitmap = rendered!!.bitmap!!.asImageBitmap(),
-                contentDescription = "PDF page ${pageIndex + 1}",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth()
-                    .heightIn(max = 700.dp)
-                    .transformable(state = transformState)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
-                    }
-            )
-            else -> Text(rendered?.error ?: "Unable to display page.", Modifier.padding(16.dp))
+
+    Card(
+        modifier = modifier.padding(horizontal = 8.dp),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        // Use the actual available reader area, not an arbitrary fixed height.
+        // ContentScale.Fit preserves the complete PDF page and its aspect ratio.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when {
+                rendered == null -> Text("Loading page ${pageIndex + 1}…", Modifier.padding(16.dp))
+                rendered?.bitmap != null -> Image(
+                    bitmap = rendered!!.bitmap!!.asImageBitmap(),
+                    contentDescription = "PDF page ${pageIndex + 1}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                        .transformable(state = transformState)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset.x
+                            translationY = offset.y
+                        }
+                )
+                else -> Text(rendered?.error ?: "Unable to display page.", Modifier.padding(16.dp))
+            }
         }
     }
 }
