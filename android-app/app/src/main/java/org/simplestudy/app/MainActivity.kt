@@ -243,7 +243,11 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var extractingText by remember(file) { mutableStateOf(false) }
+    var showExtractionOptions by remember(file) { mutableStateOf(false) }
+    var extractionStartPage by remember(file) { mutableStateOf("1") }
+    var extractionEndPage by remember(file) { mutableStateOf("10") }
     var extractedText by remember(file) { mutableStateOf<String?>(null) }
+    var extractedPageRange by remember(file) { mutableStateOf("") }
     var extractionError by remember(file) { mutableStateOf<String?>(null) }
     val pageCount by produceState<Int?>(initialValue = null, file) {
         value = withContext(Dispatchers.IO) {
@@ -260,27 +264,11 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Text(file.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
             TextButton(
-                enabled = !extractingText,
+                enabled = !extractingText && (pageCount ?: 0) > 0,
                 onClick = {
-                    scope.launch {
-                        extractingText = true
-                        extractionError = null
-                        extractedText = null
-                        try {
-                            val text = withContext(Dispatchers.IO) {
-                                PdfTextExtractor.extract(context, file)
-                            }
-                            if (text.isBlank()) {
-                                extractionError = "No selectable text was found. This may be a scanned PDF or an image-only document. OCR support is coming next."
-                            } else {
-                                extractedText = text
-                            }
-                        } catch (error: Exception) {
-                            extractionError = error.message ?: "Text extraction could not be completed."
-                        } finally {
-                            extractingText = false
-                        }
-                    }
+                    extractionStartPage = "1"
+                    extractionEndPage = (pageCount ?: 1).coerceAtMost(10).toString()
+                    showExtractionOptions = true
                 }
             ) {
                 Text(if (extractingText) "Extracting…" else "Extract text", color = Color.White)
@@ -313,10 +301,71 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
         }
     }
 
+    if (showExtractionOptions) {
+        AlertDialog(
+            onDismissRequest = { showExtractionOptions = false },
+            title = { Text("Choose pages to extract") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("This PDF has ${pageCount ?: "an unknown number of"} pages. Choose a page range to preview. Page numbers in the preview will match the original PDF.")
+                    OutlinedTextField(
+                        value = extractionStartPage,
+                        onValueChange = { value -> extractionStartPage = value.filter { it.isDigit() }.take(6) },
+                        label = { Text("Starting page") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = extractionEndPage,
+                        onValueChange = { value -> extractionEndPage = value.filter { it.isDigit() }.take(6) },
+                        label = { Text("Ending page") },
+                        singleLine = true
+                    )
+                    Text("Tip: Start with a small range so you can check the extracted content before working with a whole chapter.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val start = extractionStartPage.toIntOrNull()
+                    val end = extractionEndPage.toIntOrNull()
+                    val total = pageCount ?: 0
+                    if (start == null || end == null || start < 1 || end < start || end > total) {
+                        extractionError = "Enter a valid page range from 1 to $total. The ending page must not come before the starting page."
+                        showExtractionOptions = false
+                    } else {
+                        showExtractionOptions = false
+                        scope.launch {
+                            extractingText = true
+                            extractionError = null
+                            extractedText = null
+                            try {
+                                val text = withContext(Dispatchers.IO) {
+                                    PdfTextExtractor.extractPageRange(context, file, start, end)
+                                }
+                                if (text.isBlank()) {
+                                    extractionError = "No selectable text was found on pages $start–$end. These pages may be scanned images or contain no text. OCR support is planned."
+                                } else {
+                                    extractedPageRange = "Pages $start–$end"
+                                    extractedText = text
+                                }
+                            } catch (error: Exception) {
+                                extractionError = error.message ?: "Text extraction could not be completed."
+                            } finally {
+                                extractingText = false
+                            }
+                        }
+                    }
+                }) { Text("Preview extraction") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExtractionOptions = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     extractedText?.let { text ->
         AlertDialog(
             onDismissRequest = { extractedText = null },
-            title = { Text("Extracted Study Text") },
+            title = { Text("Extraction Preview • $extractedPageRange") },
             text = {
                 SelectionContainer {
                     Column(
