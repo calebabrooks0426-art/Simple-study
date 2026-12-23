@@ -107,8 +107,8 @@ class MainActivity : ComponentActivity() {
                                     else message = "The in-app reader currently supports PDFs. More file types are coming."
                                 },
                                 onRemove = { item ->
-                                    item.file.delete()
-                                    preferences.edit().remove(item.file.name).apply()
+                                    // Keep the original in the master library; only change its subject assignment.
+                                    preferences.edit().putString(item.file.name, "Library").apply()
                                     refreshLibrary()
                                 }
                             )
@@ -220,7 +220,9 @@ private fun SubjectScreen(subject: Subject, files: List<StudyFile>, message: Str
                                 Text(item.file.name, color = DeepBlue, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpen(item) })
                                 Text(if (item.file.extension.equals("pdf", true)) "PDF • Tap the title to open and read" else "Tap to open • Additional reader support coming", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    TextButton(onClick = { onRemove(item) }) { Text("Remove") }
+                                    if (subject.key != "Library") {
+                                        TextButton(onClick = { onRemove(item) }) { Text("Move to My Study Materials") }
+                                    }
                                 }
                             }
                         }
