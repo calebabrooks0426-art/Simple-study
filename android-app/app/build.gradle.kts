@@ -84,4 +84,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // Local PDF text extraction; runs on-device and requires no paid service.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 }
