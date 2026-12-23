@@ -43,8 +43,8 @@ object PdfTextExtractor {
             for (pageNumber in startPage..endPage) {
                 val stripper = PDFTextStripper().apply {
                     sortByPosition = true
-                    startPage = pageNumber
-                    endPage = pageNumber
+                    setStartPage(pageNumber)
+                    setEndPage(pageNumber)
                 }
                 val pageText = stripper.getText(document).trim()
                 if (pageText.isNotBlank()) {
