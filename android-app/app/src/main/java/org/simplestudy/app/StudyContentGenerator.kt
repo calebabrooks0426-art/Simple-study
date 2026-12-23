@@ -9,7 +9,12 @@ import java.util.Locale
 object StudyContentGenerator {
     private data class SourceSentence(val text: String, val page: String)
 
-    fun createStudySet(sourceFile: File, rawContent: String, destinationFolder: File): File {
+    fun createStudySet(
+        sourceFile: File,
+        rawContent: String,
+        destinationFolder: File,
+        curriculumProfile: JSONObject = JSONObject()
+    ): File {
         val sentences = extractSentences(rawContent)
         require(sentences.size >= 2) {
             "There is not enough readable text to create a study set. Try extracting a larger page range."
@@ -19,13 +24,32 @@ object StudyContentGenerator {
             .put("formatVersion", 1)
             .put("sourceFile", sourceFile.name)
             .put("createdAt", System.currentTimeMillis())
+            .put("curriculumProfile", curriculumProfile)
+
+        val subjectName = curriculumProfile.optString("subject", "General")
+        val learningLevel = curriculumProfile.optString("effectiveLearningLevel", "").ifBlank { "your current level" }
+        val gradeBand = curriculumProfile.optString("gradeBand", "unspecified")
+        val flashcardPrompt = when (gradeBand) {
+            "elementary" -> "Explain this key $subjectName idea in your own words:"
+            "middle" -> "Describe this $subjectName idea and explain why it matters:"
+            "high", "adult_or_other" -> "Analyze the significance of this $subjectName point using the source:"
+            else -> "What does the source say about this $subjectName point?"
+        }
+        val questionPrompt = when (gradeBand) {
+            "elementary" -> "Which statement matches what the source says about $subjectName?"
+            "middle" -> "Which statement best explains a key $subjectName idea from the source?"
+            "high", "adult_or_other" -> "Which interpretation is most strongly supported by the $subjectName source?"
+            else -> "Which statement is supported by the $subjectName source material?"
+        }
 
         val flashcards = JSONArray()
         sentences.take(30).forEach { item ->
             flashcards.put(JSONObject()
-                .put("front", "What does the source say about this point?\n\n" + item.text.take(180))
+                .put("front", flashcardPrompt + "\n\n" + item.text.take(180))
                 .put("back", item.text)
-                .put("page", item.page))
+                .put("page", item.page)
+                .put("learningLevel", learningLevel)
+                .put("gradeBand", gradeBand))
         }
 
         val questions = JSONArray()
@@ -38,11 +62,13 @@ object StudyContentGenerator {
                 val shuffled = choices.shuffled()
                 val correctIndex = shuffled.indexOf(item.text)
                 questions.put(JSONObject()
-                    .put("question", "Which statement is supported by the source material?")
+                    .put("question", questionPrompt)
                     .put("choices", JSONArray(shuffled))
                     .put("answerIndex", correctIndex)
-                    .put("explanation", "The source states: " + item.text)
-                    .put("page", item.page))
+                    .put("explanation", "At the saved learning level (" + learningLevel + "), review the source evidence: " + item.text)
+                    .put("page", item.page)
+                    .put("learningLevel", learningLevel)
+                    .put("gradeBand", gradeBand))
             }
         }
 
