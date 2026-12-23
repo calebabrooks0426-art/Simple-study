@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedSubject by remember { mutableStateOf<Subject?>(null) }
             var openedMaterial by remember { mutableStateOf<File?>(null) }
+            var openedStudySet by remember { mutableStateOf<File?>(null) }
             var message by remember { mutableStateOf<String?>(null) }
             val materials = remember { mutableStateListOf<StudyFile>() }
 
@@ -100,6 +101,12 @@ class MainActivity : ComponentActivity() {
             )) {
                 Surface(Modifier.fillMaxSize(), color = PageBg) {
                     when {
+                        openedStudySet != null -> {
+                            StudySetScreen(
+                                file = openedStudySet!!,
+                                onBack = { openedStudySet = null }
+                            )
+                        }
                         openedMaterial != null -> {
                             val material = openedMaterial!!
                             if (material.extension.equals("pdf", true)) {
@@ -115,7 +122,22 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             } else {
-                                TextMaterialScreen(material, onBack = { openedMaterial = null })
+                                TextMaterialScreen(
+                                    material,
+                                    onBack = { openedMaterial = null },
+                                    onCreateStudySet = { sourceText ->
+                                        runCatching {
+                                            openedStudySet = StudyContentGenerator.createStudySet(
+                                                material,
+                                                sourceText,
+                                                File(filesDir, "study_sets")
+                                            )
+                                        }.onFailure {
+                                            message = "Could not create the study set: ${it.message}"
+                                            openedMaterial = null
+                                        }
+                                    }
+                                )
                             }
                         }
                         selectedSubject != null -> {
@@ -498,7 +520,7 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
 }
 
 @Composable
-private fun TextMaterialScreen(file: File, onBack: () -> Unit) {
+private fun TextMaterialScreen(file: File, onBack: () -> Unit, onCreateStudySet: (String) -> Unit) {
     val content by produceState<String?>(initialValue = null, file) {
         value = withContext(Dispatchers.IO) {
             runCatching { file.readText(Charsets.UTF_8) }
@@ -517,12 +539,140 @@ private fun TextMaterialScreen(file: File, onBack: () -> Unit) {
         if (content == null) {
             Text("Opening saved material…", modifier = Modifier.padding(16.dp))
         } else {
-            SelectionContainer {
+            Column(Modifier.fillMaxSize()) {
+                Button(
+                    onClick = { onCreateStudySet(content.orEmpty()) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                ) {
+                    Text("✨  Create Study Set from This Material")
+                }
                 Text(
-                    content.orEmpty(),
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    color = Color(0xFF1F2937)
+                    "Creates starter flashcards, source-based questions, notes, and glossary context. Review generated content for accuracy.",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF64748B)
                 )
+                SelectionContainer {
+                    Text(
+                        content.orEmpty(),
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                            .verticalScroll(rememberScrollState()).padding(16.dp),
+                        color = Color(0xFF1F2937)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudySetScreen(file: File, onBack: () -> Unit) {
+    val content by produceState<org.json.JSONObject?>(initialValue = null, file) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { org.json.JSONObject(file.readText(Charsets.UTF_8)) }.getOrNull()
+        }
+    }
+    var section by remember(file) { mutableStateOf("Flashcards") }
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().background(StudyBlue).padding(16.dp)) {
+            Text("‹ Back to material", color = Color.White, modifier = Modifier.clickable { onBack() })
+            Spacer(Modifier.height(8.dp))
+            Text("Your Study Set", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(content?.optString("sourceFile").orEmpty(), color = Color.White.copy(alpha = .9f))
+        }
+        if (content == null) {
+            Text("Opening study set…", modifier = Modifier.padding(16.dp))
+        } else {
+            Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                listOf("Flashcards", "Quiz", "Notes", "Glossary").forEach { tab ->
+                    TextButton(onClick = { section = tab }) {
+                        Text(tab, color = if (section == tab) StudyBlue else Color.Gray, fontWeight = if (section == tab) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+            val root = content!!
+            when (section) {
+                "Flashcards" -> {
+                    val cards = root.optJSONArray("flashcards") ?: org.json.JSONArray()
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        item { Text("${cards.length()} flashcards • Tap a card to reveal its answer.", color = Color(0xFF64748B)) }
+                        items(cards.length()) { index ->
+                            val card = cards.optJSONObject(index) ?: org.json.JSONObject()
+                            var revealed by remember(file, index) { mutableStateOf(false) }
+                            Card(Modifier.fillMaxWidth().clickable { revealed = !revealed }, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text(if (revealed) "ANSWER" else "QUESTION", color = StudyBlue, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(if (revealed) card.optString("back") else card.optString("front"), color = DeepBlue)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Source PDF page ${card.optString("page")} • Tap to ${if (revealed) "show question" else "reveal answer"}", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+                "Quiz" -> {
+                    val questions = root.optJSONArray("questions") ?: org.json.JSONArray()
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        item { Text("${questions.length()} source-based questions. Choose an answer, then check it.", color = Color(0xFF64748B)) }
+                        items(questions.length()) { index ->
+                            val question = questions.optJSONObject(index) ?: org.json.JSONObject()
+                            val choices = question.optJSONArray("choices") ?: org.json.JSONArray()
+                            val answer = question.optInt("answerIndex", -1)
+                            var selected by remember(file, index) { mutableIntStateOf(-1) }
+                            var checked by remember(file, index) { mutableStateOf(false) }
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("Question ${index + 1}", color = StudyBlue, fontWeight = FontWeight.Bold)
+                                    Text(question.optString("question"), color = DeepBlue, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.height(8.dp))
+                                    for (choiceIndex in 0 until choices.length()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { selected = choiceIndex; checked = false }) {
+                                            RadioButton(selected == choiceIndex, onClick = { selected = choiceIndex; checked = false })
+                                            Text(choices.optString(choiceIndex), modifier = Modifier.weight(1f), color = Color(0xFF334155))
+                                        }
+                                    }
+                                    Button(onClick = { checked = true }, enabled = selected >= 0) { Text("Check answer") }
+                                    if (checked) {
+                                        Text(if (selected == answer) "Correct!" else "Not quite. Review the source answer below.", color = if (selected == answer) Color(0xFF15803D) else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                        Text(question.optString("explanation"), color = DeepBlue)
+                                        Text("Source PDF page ${question.optString("page")}", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "Notes" -> {
+                    val notes = root.optJSONArray("notes") ?: org.json.JSONArray()
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(notes.length()) { index ->
+                            val note = notes.optJSONObject(index) ?: org.json.JSONObject()
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(note.optString("text"), color = DeepBlue)
+                                    Text("Source PDF page ${note.optString("page")}", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    val terms = root.optJSONArray("glossary") ?: org.json.JSONArray()
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { Text("These are context clues from your material, not verified dictionary definitions.", color = Color(0xFF64748B)) }
+                        items(terms.length()) { index ->
+                            val term = terms.optJSONObject(index) ?: org.json.JSONObject()
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(term.optString("term"), color = StudyBlue, fontWeight = FontWeight.Bold)
+                                    Text(term.optString("explanation"), color = DeepBlue)
+                                    Text("Source PDF page ${term.optString("page")}", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
