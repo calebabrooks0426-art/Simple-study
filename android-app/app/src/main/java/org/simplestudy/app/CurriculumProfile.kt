@@ -22,7 +22,9 @@ object CurriculumProfile {
         val curriculum = preferences.getString("learning_curriculum", "").orEmpty().trim()
         val automatic = preferences.getBoolean("learning_auto_alignment", true)
 
-        val isNorthCarolina = country.equals("United States", true) &&
+        val isUnitedStates = country.equals("United States", true) ||
+            country.equals("United States of America", true) || country.equals("USA", true) || country.equals("US", true)
+        val isNorthCarolina = isUnitedStates &&
             (region.equals("North Carolina", true) || region.equals("NC", true))
         val sourceName: String
         val sourceUrl: String
@@ -34,7 +36,7 @@ object CurriculumProfile {
                 sourceName = "North Carolina Standard Course of Study"
                 sourceUrl = "https://www.dpi.nc.gov/districts-schools/classroom-resources/office-teaching-and-learning/standard-course-study"
                 alignmentStatus = if (district.isNotBlank()) "STATE_FALLBACK_DISTRICT_NOT_VERIFIED" else "STATE_REFERENCE"
-                limitation = "North Carolina statewide standards are the available reference. District- and school-specific curriculum maps have not been independently verified or bundled in this app build. The selected district is retained as learner context, not represented as verified district alignment."
+                limitation = "North Carolina's official statewide Standard Course of Study is identified as the reference source, but its full standards text is not bundled in this app build. Generated questions remain grounded in your supplied material and saved learning level. District- and school-specific curriculum maps have not been independently verified or bundled; your selected district is retained as context, not represented as verified district alignment."
             }
             curriculum.isNotBlank() -> {
                 sourceName = "User-entered curriculum/program"
