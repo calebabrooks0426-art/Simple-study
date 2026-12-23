@@ -10,12 +10,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "org.simplestudy.app"
+        applicationId = "org.simplestudy.app.preview"
         minSdk = 23
         // Conservative runtime target for the Android 13 compatibility test.
         targetSdk = 32
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2-preview"
     }
 
     buildFeatures {
