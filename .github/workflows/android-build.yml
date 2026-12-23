@@ -31,7 +31,32 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Validate persistent signing secrets
+        env:
+          SIMPLE_STUDY_SIGNING_KEY_BASE64: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_BASE64 }}
+          SIMPLE_STUDY_SIGNING_STORE_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_STORE_PASSWORD }}
+          SIMPLE_STUDY_SIGNING_KEY_ALIAS: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_ALIAS }}
+          SIMPLE_STUDY_SIGNING_KEY_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_PASSWORD }}
+        run: |
+          for name in SIMPLE_STUDY_SIGNING_KEY_BASE64 SIMPLE_STUDY_SIGNING_STORE_PASSWORD SIMPLE_STUDY_SIGNING_KEY_ALIAS SIMPLE_STUDY_SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "MISSING_SECRET: $name"
+              exit 1
+            fi
+          done
+
+          KEYSTORE_FILE="$RUNNER_TEMP/simple-study-next.p12"
+          printf '%s' "$SIMPLE_STUDY_SIGNING_KEY_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+          test -s "$KEYSTORE_FILE"
+          keytool -list -keystore "$KEYSTORE_FILE" -storetype PKCS12 -storepass "$SIMPLE_STUDY_SIGNING_STORE_PASSWORD" -alias "$SIMPLE_STUDY_SIGNING_KEY_ALIAS" >/dev/null
+          echo "Persistent signing key, store password, and alias validated."
+
       - name: Build Simple Study APK
+        env:
+          SIMPLE_STUDY_SIGNING_KEY_BASE64: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_BASE64 }}
+          SIMPLE_STUDY_SIGNING_STORE_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_STORE_PASSWORD }}
+          SIMPLE_STUDY_SIGNING_KEY_ALIAS: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_ALIAS }}
+          SIMPLE_STUDY_SIGNING_KEY_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_PASSWORD }}
         run: gradle -p android-app :app:assembleDebug
 
       - name: Build minimal installation-test APK
@@ -46,7 +71,7 @@ jobs:
       - name: Upload Simple Study APK
         uses: actions/upload-artifact@v4
         with:
-          name: simple-study-compat-test-apk
+          name: simple-study-next-apk
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
