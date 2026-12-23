@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - android-app
+      - simple-study
       - simple-study-review
     paths:
       - "android-app/**"
