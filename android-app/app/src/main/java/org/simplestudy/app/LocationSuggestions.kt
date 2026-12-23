@@ -6,26 +6,26 @@ package org.simplestudy.app
  * places remain editable and are never guessed.
  */
 object LocationSuggestions {
-    data class Match(val city: String, val county: String, val district: String, val sourceNote: String)
+    data class Match(val city: String, val county: String, val district: String, val sourceUrl: String)
 
     private val northCarolinaMatches = listOf(
         Match(
             city = "Jacksonville",
             county = "Onslow County",
             district = "Onslow County Schools",
-            sourceNote = "City/county relationship: Onslow County official visitor and history pages. District name: NC DPI public-school district records."
+            sourceUrl = "https://www.onslowcountync.gov/2474/Visitors | https://www.dpi.nc.gov/districts-schools/classroom-resources/exceptional-children/integrated-monitoring"
         ),
         Match(
             city = "Swansboro",
             county = "Onslow County",
             district = "Onslow County Schools",
-            sourceNote = "City/county relationship: Onslow County official visitor page. District name: NC DPI public-school district records."
+            sourceUrl = "https://www.onslowcountync.gov/2474/Visitors | https://www.dpi.nc.gov/districts-schools/classroom-resources/exceptional-children/integrated-monitoring"
         ),
         Match(
             city = "New Bern",
             county = "Craven County",
             district = "Craven County Schools",
-            sourceNote = "City/county relationship: City of New Bern official planning and fire-rescue documents. District name: NC DPI public-school district records."
+            sourceUrl = "https://www.newbernnc.gov/document_center/Development%20Services/Retail%20Market%20Analysis%20-%202023.pdf | https://www.dpi.nc.gov/districts-schools/classroom-resources/exceptional-children/integrated-monitoring"
         )
     )
 
