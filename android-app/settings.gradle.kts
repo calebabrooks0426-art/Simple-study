@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SimpleStudy"
 include(":app")
+include(":installcheck")
