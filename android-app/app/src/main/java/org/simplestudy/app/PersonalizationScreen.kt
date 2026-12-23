@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 
 @Composable
 fun PersonalizationScreen(
@@ -35,6 +36,28 @@ fun PersonalizationScreen(
         normalizedGrade == "k" || normalizedGrade.matches(Regex("(grade\\s*)?[1-5]")) ||
         normalizedGrade.matches(Regex("[1-5](st|nd|rd|th)\\s+grade"))
     var showTutorial by remember { mutableStateOf(false) }
+    var countryMenuExpanded by remember { mutableStateOf(false) }
+    var regionMenuExpanded by remember { mutableStateOf(false) }
+    val countryOptions = remember {
+        Locale.getISOCountries().map { Locale("", it).getDisplayCountry(Locale.getDefault()) }.distinct().sorted()
+    }
+    val regionOptions = when (country.lowercase()) {
+        "united states", "united states of america", "usa", "us" -> listOf(
+            "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware",
+            "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky",
+            "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi",
+            "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico",
+            "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania",
+            "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont",
+            "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming", "District of Columbia"
+        )
+        "canada" -> listOf(
+            "Alberta", "British Columbia", "Manitoba", "New Brunswick", "Newfoundland and Labrador",
+            "Northwest Territories", "Nova Scotia", "Nunavut", "Ontario", "Prince Edward Island",
+            "Quebec", "Saskatchewan", "Yukon"
+        )
+        else -> emptyList()
+    }
 
     fun saveGlobal() {
         preferences.edit()
@@ -71,15 +94,49 @@ fun PersonalizationScreen(
                 Text("Add as much or as little as you want. City, county, district, and school are optional; you can type a name manually when a verified suggestion is unavailable.", color = Color(0xFF64748B))
             }
             item {
-                OutlinedTextField(country, { country = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("Country") }, singleLine = true)
+                Box {
+                    OutlinedTextField(
+                        country,
+                        { country = it; countryMenuExpanded = true; saveGlobal() },
+                        Modifier.fillMaxWidth(),
+                        label = { Text("Country (search or type)") },
+                        singleLine = true
+                    )
+                    DropdownMenu(expanded = countryMenuExpanded, onDismissRequest = { countryMenuExpanded = false }) {
+                        countryOptions.filter { country.isBlank() || it.contains(country, true) }.take(12).forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = {
+                                country = option
+                                countryMenuExpanded = false
+                                saveGlobal()
+                            })
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(stateProvince, { stateProvince = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("State / Province / Region") }, singleLine = true)
+                Box {
+                    OutlinedTextField(
+                        stateProvince,
+                        { stateProvince = it; regionMenuExpanded = true; saveGlobal() },
+                        Modifier.fillMaxWidth(),
+                        label = { Text("State / Province / Region (search or type)") },
+                        singleLine = true
+                    )
+                    DropdownMenu(expanded = regionMenuExpanded, onDismissRequest = { regionMenuExpanded = false }) {
+                        regionOptions.filter { stateProvince.isBlank() || it.contains(stateProvince, true) }.take(12).forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = {
+                                stateProvince = option
+                                regionMenuExpanded = false
+                                saveGlobal()
+                            })
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(city, { city = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("City or town (optional)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(county, { county = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("County (optional)") }, singleLine = true)
+                OutlinedTextField(county, { county = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("County (optional; type if not listed)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(district, { district = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School district") }, singleLine = true)
+                OutlinedTextField(district, { district = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School district (optional; type if not listed)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(school, { school = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School (optional)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
