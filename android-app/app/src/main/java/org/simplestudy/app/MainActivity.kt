@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedSubject by remember { mutableStateOf<Subject?>(null) }
             var openedMaterial by remember { mutableStateOf<File?>(null) }
+            var openedMaterialSubject by remember { mutableStateOf("General") }
             var openedStudySet by remember { mutableStateOf<File?>(null) }
             var showPersonalization by remember { mutableStateOf(false) }
             var showTrash by remember { mutableStateOf(false) }
@@ -174,7 +175,8 @@ class MainActivity : ComponentActivity() {
                                             openedStudySet = StudyContentGenerator.createStudySet(
                                                 material,
                                                 sourceText,
-                                                File(filesDir, "study_sets")
+                                                File(filesDir, "study_sets"),
+                                                CurriculumProfile.fromPreferences(preferences, openedMaterialSubject)
                                             )
                                         }.onFailure {
                                             message = "Could not create the study set: ${it.message}"
@@ -194,6 +196,7 @@ class MainActivity : ComponentActivity() {
                                 onBack = { selectedSubject = null; message = null },
                                 onImport = { importLauncher.launch(arrayOf("*/*")) },
                                 onOpen = { item ->
+                                    openedMaterialSubject = if (subject.key == "Library") "General" else subject.name
                                     when {
                                         item.file.extension.equals("pdf", true) || item.file.extension.equals("txt", true) ->
                                             openedMaterial = item.file
@@ -731,6 +734,14 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text("Your Study Set", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(content?.optString("sourceFile").orEmpty(), color = Color.White.copy(alpha = .9f))
+            content?.optJSONObject("curriculumProfile")?.let { profile ->
+                Text(
+                    profile.optString("alignmentLimitation"),
+                    color = Color.White.copy(alpha = .88f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 3
+                )
+            }
         }
         if (content == null) {
             Text("Opening study set…", modifier = Modifier.padding(16.dp))
