@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -240,6 +241,7 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
             }.getOrNull()
         }
     }
+    var currentPage by remember(file) { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(StudyBlue).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("‹ Library", color = Color.White, modifier = Modifier.clickable { onBack() })
@@ -250,9 +252,22 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
             pageCount == null -> Text("Opening PDF…", modifier = Modifier.padding(16.dp))
             pageCount == 0 -> Text("This PDF could not be opened. It may be damaged or password-protected.", modifier = Modifier.padding(16.dp))
             else -> {
-                Text("$pageCount pages • Pinch to zoom", modifier = Modifier.padding(12.dp), color = DeepBlue)
-                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(count = pageCount!!) { index -> PdfPage(file, index) }
+                Text("Page ${currentPage + 1} of $pageCount • Pinch to zoom", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = DeepBlue)
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    PdfPage(file, currentPage, Modifier.fillMaxWidth().heightIn(max = maxHeight))
+                }
+                Row(
+                    Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    OutlinedButton(onClick = { currentPage = (currentPage - 1).coerceAtLeast(0) }, enabled = currentPage > 0) {
+                        Text("← Previous")
+                    }
+                    Text("${currentPage + 1} / $pageCount", color = DeepBlue, fontWeight = FontWeight.SemiBold)
+                    Button(onClick = { currentPage = (currentPage + 1).coerceAtMost(pageCount!! - 1) }, enabled = currentPage < pageCount!! - 1) {
+                        Text("Next →")
+                    }
                 }
             }
         }
@@ -260,7 +275,7 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PdfPage(file: File, pageIndex: Int) {
+private fun PdfPage(file: File, pageIndex: Int, modifier: Modifier = Modifier) {
     val rendered by produceState<RenderedPage?>(initialValue = null, file, pageIndex) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -268,7 +283,7 @@ private fun PdfPage(file: File, pageIndex: Int) {
                 descriptor.use { parcel ->
                     PdfRenderer(parcel).use { renderer ->
                         renderer.openPage(pageIndex).use { page ->
-                            val width = 1200
+                            val width = 1400
                             val height = (width.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
                             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -285,12 +300,23 @@ private fun PdfPage(file: File, pageIndex: Int) {
         scale = (scale * zoom).coerceIn(1f, 4f)
         offset += pan
     }
-    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = RoundedCornerShape(12.dp)) {
+    Card(modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = RoundedCornerShape(12.dp)) {
         when {
             rendered == null -> Text("Loading page ${pageIndex + 1}…", Modifier.padding(16.dp))
-            rendered?.bitmap != null -> Image(bitmap = rendered!!.bitmap!!.asImageBitmap(), contentDescription = "PDF page ${pageIndex + 1}", modifier = Modifier.fillMaxWidth().transformable(state = transformState).graphicsLayer {
-                scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
-            })
+            rendered?.bitmap != null -> Image(
+                bitmap = rendered!!.bitmap!!.asImageBitmap(),
+                contentDescription = "PDF page ${pageIndex + 1}",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth()
+                    .heightIn(max = 700.dp)
+                    .transformable(state = transformState)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    }
+            )
             else -> Text(rendered?.error ?: "Unable to display page.", Modifier.padding(16.dp))
         }
     }
