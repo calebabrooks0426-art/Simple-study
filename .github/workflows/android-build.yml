@@ -30,6 +30,22 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Validate preview signing key without exposing secrets
+        env:
+          SIMPLE_STUDY_SIGNING_KEY_BASE64: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_BASE64 }}
+          SIMPLE_STUDY_SIGNING_STORE_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_STORE_PASSWORD }}
+          SIMPLE_STUDY_SIGNING_KEY_ALIAS: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_ALIAS }}
+          SIMPLE_STUDY_SIGNING_KEY_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_PASSWORD }}
+        run: |
+          test -n "$SIMPLE_STUDY_SIGNING_KEY_BASE64"
+          test -n "$SIMPLE_STUDY_SIGNING_STORE_PASSWORD"
+          test -n "$SIMPLE_STUDY_SIGNING_KEY_ALIAS"
+          test -n "$SIMPLE_STUDY_SIGNING_KEY_PASSWORD"
+          KEYSTORE_FILE="$RUNNER_TEMP/simple-study-preview.p12"
+          printf '%s' "$SIMPLE_STUDY_SIGNING_KEY_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+          keytool -list -keystore "$KEYSTORE_FILE" -storetype PKCS12 -storepass "$SIMPLE_STUDY_SIGNING_STORE_PASSWORD" -alias "$SIMPLE_STUDY_SIGNING_KEY_ALIAS" >/dev/null
+          echo "Signing keystore and configured alias validated."
+
       - name: Build Simple Study APK
         env:
           SIMPLE_STUDY_SIGNING_KEY_BASE64: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_BASE64 }}
