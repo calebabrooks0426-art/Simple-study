@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
             var selectedSubject by remember { mutableStateOf<Subject?>(null) }
             var openedMaterial by remember { mutableStateOf<File?>(null) }
             var openedStudySet by remember { mutableStateOf<File?>(null) }
+            var showPersonalization by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf<String?>(null) }
             val materials = remember { mutableStateListOf<StudyFile>() }
 
@@ -101,6 +102,13 @@ class MainActivity : ComponentActivity() {
             )) {
                 Surface(Modifier.fillMaxSize(), color = PageBg) {
                     when {
+                        showPersonalization -> {
+                            PersonalizationScreen(
+                                subjectNames = subjects.map { it.name },
+                                preferences = preferences,
+                                onBack = { showPersonalization = false }
+                            )
+                        }
                         openedStudySet != null -> {
                             StudySetScreen(
                                 file = openedStudySet!!,
@@ -167,7 +175,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
-                        else -> HomeScreen(materials.size, subjects, { selectedSubject = it }) {
+                        else -> HomeScreen(materials.size, subjects, { selectedSubject = it }, { showPersonalization = true }) {
                             selectedSubject = Subject("My Study Materials", "📂", "All your imported learning resources", "Library")
                         }
                     }
@@ -208,7 +216,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(filesCount: Int, subjects: List<Subject>, onSubject: (Subject) -> Unit, onLibrary: () -> Unit) {
+private fun HomeScreen(filesCount: Int, subjects: List<Subject>, onSubject: (Subject) -> Unit, onPersonalize: () -> Unit, onLibrary: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Column(Modifier.fillMaxWidth().background(StudyBlue).padding(start = 22.dp, end = 22.dp, top = 34.dp, bottom = 28.dp)) {
@@ -241,6 +249,19 @@ private fun HomeScreen(filesCount: Int, subjects: List<Subject>, onSubject: (Sub
                     Column(Modifier.weight(1f)) {
                         Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = DeepBlue)
                         Text(subject.description, style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                    }
+                    Text("›", color = StudyBlue, style = MaterialTheme.typography.headlineMedium)
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clickable { onPersonalize() }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🎯", style = MaterialTheme.typography.headlineMedium)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Personalize Your Learning", color = DeepBlue, fontWeight = FontWeight.Bold)
+                        Text("Set your country, county, school district, school, grade, and individual subject levels.", color = Color(0xFF475569), style = MaterialTheme.typography.bodySmall)
                     }
                     Text("›", color = StudyBlue, style = MaterialTheme.typography.headlineMedium)
                 }
