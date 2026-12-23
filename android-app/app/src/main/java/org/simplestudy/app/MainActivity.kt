@@ -17,6 +17,8 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,10 +28,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.selection.SelectionContainer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -235,6 +240,11 @@ private fun SubjectScreen(subject: Subject, files: List<StudyFile>, message: Str
 
 @Composable
 private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var extractingText by remember(file) { mutableStateOf(false) }
+    var extractedText by remember(file) { mutableStateOf<String?>(null) }
+    var extractionError by remember(file) { mutableStateOf<String?>(null) }
     val pageCount by produceState<Int?>(initialValue = null, file) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -248,7 +258,33 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().background(StudyBlue).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("‹ Library", color = Color.White, modifier = Modifier.clickable { onBack() })
             Spacer(Modifier.width(14.dp))
-            Text(file.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(file.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+            TextButton(
+                enabled = !extractingText,
+                onClick = {
+                    scope.launch {
+                        extractingText = true
+                        extractionError = null
+                        extractedText = null
+                        try {
+                            val text = withContext(Dispatchers.IO) {
+                                PdfTextExtractor.extract(context, file)
+                            }
+                            if (text.isBlank()) {
+                                extractionError = "No selectable text was found. This may be a scanned PDF or an image-only document. OCR support is coming next."
+                            } else {
+                                extractedText = text
+                            }
+                        } catch (error: Exception) {
+                            extractionError = error.message ?: "Text extraction could not be completed."
+                        } finally {
+                            extractingText = false
+                        }
+                    }
+                }
+            ) {
+                Text(if (extractingText) "Extracting…" else "Extract text", color = Color.White)
+            }
         }
         when {
             pageCount == null -> Text("Opening PDF…", modifier = Modifier.padding(16.dp))
@@ -275,6 +311,36 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    extractedText?.let { text ->
+        AlertDialog(
+            onDismissRequest = { extractedText = null },
+            title = { Text("Extracted Study Text") },
+            text = {
+                SelectionContainer {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())
+                    ) {
+                        Text(text)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { extractedText = null }) { Text("Done") }
+            }
+        )
+    }
+
+    extractionError?.let { error ->
+        AlertDialog(
+            onDismissRequest = { extractionError = null },
+            title = { Text("Text extraction") },
+            text = { Text(error) },
+            confirmButton = {
+                TextButton(onClick = { extractionError = null }) { Text("OK") }
+            }
+        )
     }
 }
 
