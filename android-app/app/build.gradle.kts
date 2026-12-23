@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -43,7 +45,7 @@ android {
         val keystoreFile = layout.buildDirectory.file("signing/simple-study-preview.p12").get().asFile
         keystoreFile.parentFile.mkdirs()
         keystoreFile.writeBytes(
-            java.util.Base64.getMimeDecoder().decode(signingKeyBase64)
+            Base64.getMimeDecoder().decode(signingKeyBase64)
         )
 
         signingConfigs.create("preview") {
