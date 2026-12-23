@@ -17,7 +17,9 @@ object CurriculumProfile {
         val district = preferences.getString("learning_district", "").orEmpty().trim()
         val school = preferences.getString("learning_school", "").orEmpty().trim()
         val generalGrade = preferences.getString("learning_grade", "").orEmpty().trim()
-        val subjectGrade = preferences.getString("learning_subject_grade_$subjectName", "").orEmpty().trim()
+        val subjectGrade = if (subjectName == "Driver's Permit") "" else
+            preferences.getString("learning_subject_grade_$subjectName", "").orEmpty().trim()
+        val driverEdClass = preferences.getBoolean("learning_driver_ed_class", false)
         val grade = subjectGrade.ifBlank { generalGrade }
         val curriculum = preferences.getString("learning_curriculum", "").orEmpty().trim()
         val automatic = preferences.getBoolean("learning_auto_alignment", true)
@@ -32,6 +34,12 @@ object CurriculumProfile {
         val limitation: String
 
         when {
+            !automatic -> {
+                sourceName = ""
+                sourceUrl = ""
+                alignmentStatus = "AUTOMATIC_ALIGNMENT_DISABLED"
+                limitation = "Automatic curriculum alignment is turned off. Generated activities still use the supplied study material and saved subject/general learning level; no district curriculum alignment is claimed."
+            }
             isNorthCarolina -> {
                 sourceName = "North Carolina Standard Course of Study"
                 sourceUrl = "https://www.dpi.nc.gov/districts-schools/classroom-resources/office-teaching-and-learning/standard-course-study"
@@ -75,6 +83,7 @@ object CurriculumProfile {
             .put("effectiveLearningLevel", grade)
             .put("gradeBand", gradeBand)
             .put("curriculumLabel", curriculum)
+            .put("driverEdClassCurrentlyTaking", driverEdClass)
             .put("automaticAlignmentEnabled", automatic)
             .put("standardsSource", sourceName)
             .put("standardsSourceUrl", sourceUrl)
