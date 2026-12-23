@@ -1,0 +1,143 @@
+package org.simplestudy.app
+
+import android.content.SharedPreferences
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun PersonalizationScreen(
+    subjectNames: List<String>,
+    preferences: SharedPreferences,
+    onBack: () -> Unit
+) {
+    var country by remember { mutableStateOf(preferences.getString("learning_country", "") ?: "") }
+    var stateProvince by remember { mutableStateOf(preferences.getString("learning_state_province", "") ?: "") }
+    var county by remember { mutableStateOf(preferences.getString("learning_county", "") ?: "") }
+    var district by remember { mutableStateOf(preferences.getString("learning_district", "") ?: "") }
+    var school by remember { mutableStateOf(preferences.getString("learning_school", "") ?: "") }
+    var grade by remember { mutableStateOf(preferences.getString("learning_grade", "") ?: "") }
+    var curriculum by remember { mutableStateOf(preferences.getString("learning_curriculum", "") ?: "") }
+    var automatic by remember { mutableStateOf(preferences.getBoolean("learning_auto_alignment", true)) }
+    var showTutorial by remember { mutableStateOf(false) }
+
+    fun saveGlobal() {
+        preferences.edit()
+            .putString("learning_country", country)
+            .putString("learning_state_province", stateProvince)
+            .putString("learning_county", county)
+            .putString("learning_district", district)
+            .putString("learning_school", school)
+            .putString("learning_grade", grade)
+            .putString("learning_curriculum", curriculum)
+            .putBoolean("learning_auto_alignment", automatic)
+            .apply()
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().background(Color(0xFF2563EB)).padding(18.dp)) {
+            Text("‹  Back to Simple Study", color = Color.White, modifier = Modifier.clickable { onBack() })
+            Spacer(Modifier.height(10.dp))
+            Text("Personalize Your Learning", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Optional settings. You can change them whenever you want.", color = Color.White.copy(alpha = .92f))
+        }
+        LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Learning location and curriculum", style = MaterialTheme.typography.titleLarge, color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { showTutorial = true }) { Text("How it works") }
+                }
+                Text("These details can help Simple Study match learning content to the right region and curriculum. Leave anything blank if you prefer.", color = Color(0xFF64748B))
+            }
+            item {
+                OutlinedTextField(country, { country = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("Country") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(stateProvince, { stateProvince = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("State / Province / Region") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(county, { county = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("County") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(district, { district = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School district") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(school, { school = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School (optional)") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(grade, { grade = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("General grade / learning level") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(curriculum, { curriculum = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("Curriculum or program (optional)") }, singleLine = true)
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text("Automatic curriculum alignment", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                        Text("When enabled, Simple Study can use your location and learning level as defaults where supported. You can still customize individual subjects below.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(if (automatic) "Automatic settings enabled" else "Manual subject settings", color = Color(0xFF334155))
+                            Switch(checked = automatic, onCheckedChange = { automatic = it; saveGlobal() })
+                        }
+                        TextButton(onClick = {
+                            automatic = true
+                            subjectNames.forEach { preferences.edit().remove("learning_subject_grade_$it").apply() }
+                            saveGlobal()
+                        }) { Text("Restore automatic settings") }
+                    }
+                }
+            }
+            item {
+                Text("Subject-level learning targets", style = MaterialTheme.typography.titleLarge, color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                Text("Set a different grade or level for each subject. Changing one subject does not change the others.", color = Color(0xFF64748B))
+            }
+            items(subjectNames) { subject ->
+                var subjectGrade by remember(subject) {
+                    mutableStateOf(preferences.getString("learning_subject_grade_$subject", "") ?: "")
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(subject, color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = subjectGrade,
+                            onValueChange = {
+                                subjectGrade = it
+                                preferences.edit().putString("learning_subject_grade_$subject", it).apply()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Grade / level for $subject") },
+                            placeholder = { Text("Use general level: $grade") },
+                            singleLine = true
+                        )
+                        Text("Leave blank to use your general learning level.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EFFF)), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("Your choices stay editable", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                        Text("You can skip personalization, leave fields blank, or return here later. Changing these settings does not delete your study materials or learning progress.", color = Color(0xFF475569))
+                        Button(onClick = onBack, Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Save and return") }
+                        TextButton(onClick = onBack, Modifier.fillMaxWidth()) { Text("Skip for now") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showTutorial) {
+        AlertDialog(
+            onDismissRequest = { showTutorial = false },
+            title = { Text("Personalize Your Learning") },
+            text = { Text("1. Add any location or school details you want.\n\n2. Set a general grade or learning level.\n\n3. Leave automatic alignment on to use those details as defaults where supported.\n\n4. Set a different level beside any subject without changing the others.\n\n5. Clear a subject level to use the general level again, or choose Restore automatic settings.\n\nThese settings are optional and can be changed later.") },
+            confirmButton = { TextButton(onClick = { showTutorial = false }) { Text("Got it") } }
+        )
+    }
+}
