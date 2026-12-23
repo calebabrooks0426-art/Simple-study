@@ -111,7 +111,7 @@ fun PersonalizationScreen(
                 Text("Subject-level learning targets", style = MaterialTheme.typography.titleLarge, color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
                 Text("Set a different grade or level for each subject. Changing one subject does not change the others.", color = Color(0xFF64748B))
             }
-            items(subjectNames) { subject ->
+            items(subjectNames.filterNot { it == "Driver's Permit" }) { subject ->
                 var subjectGrade by remember(subject) {
                     mutableStateOf(preferences.getString("learning_subject_grade_$subject", "") ?: "")
                 }
