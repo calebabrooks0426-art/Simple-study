@@ -23,6 +23,9 @@ object CurriculumProfile {
         val grade = subjectGrade.ifBlank { generalGrade }
         val curriculum = preferences.getString("learning_curriculum", "").orEmpty().trim()
         val automatic = preferences.getBoolean("learning_auto_alignment", true)
+        val verifiedLocationMatch = LocationSuggestions.forCity(region, city)?.takeIf {
+            it.county.equals(county, true) && it.district.equals(district, true)
+        }
 
         val isUnitedStates = country.equals("United States", true) ||
             country.equals("United States of America", true) || country.equals("USA", true) || country.equals("US", true)
@@ -78,6 +81,8 @@ object CurriculumProfile {
             .put("county", county)
             .put("schoolDistrict", district)
             .put("school", school)
+            .put("locationCrosswalkVerified", verifiedLocationMatch != null)
+            .put("locationCrosswalkSourceUrl", verifiedLocationMatch?.sourceUrl.orEmpty())
             .put("generalGrade", generalGrade)
             .put("subjectGrade", subjectGrade)
             .put("effectiveLearningLevel", grade)
