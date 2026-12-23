@@ -6,14 +6,16 @@ plugins {
 
 android {
     namespace = "org.simplestudy.app"
-    compileSdk = 35
+    // Use a widely supported Android SDK level for this compatibility test.
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "org.simplestudy.app"
         minSdk = 23
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Android 13-compatible target while keeping the app installable on newer devices.
+        targetSdk = 32
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     buildFeatures {
