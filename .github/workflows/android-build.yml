@@ -61,6 +61,11 @@ jobs:
         run: gradle -p android-app :app:assembleDebug
 
       - name: Build minimal installation-test APK
+        env:
+          SIMPLE_STUDY_SIGNING_KEY_BASE64: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_BASE64 }}
+          SIMPLE_STUDY_SIGNING_STORE_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_STORE_PASSWORD }}
+          SIMPLE_STUDY_SIGNING_KEY_ALIAS: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_ALIAS }}
+          SIMPLE_STUDY_SIGNING_KEY_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_PASSWORD }}
         run: gradle -p android-app :installcheck:assembleDebug
 
       - name: Verify APK signatures
