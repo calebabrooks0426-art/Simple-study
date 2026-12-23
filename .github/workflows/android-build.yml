@@ -37,14 +37,35 @@ jobs:
           SIMPLE_STUDY_SIGNING_KEY_ALIAS: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_ALIAS }}
           SIMPLE_STUDY_SIGNING_KEY_PASSWORD: ${{ secrets.SIMPLE_STUDY_SIGNING_KEY_PASSWORD }}
         run: |
-          test -n "$SIMPLE_STUDY_SIGNING_KEY_BASE64"
-          test -n "$SIMPLE_STUDY_SIGNING_STORE_PASSWORD"
-          test -n "$SIMPLE_STUDY_SIGNING_KEY_ALIAS"
-          test -n "$SIMPLE_STUDY_SIGNING_KEY_PASSWORD"
+          for name in SIMPLE_STUDY_SIGNING_KEY_BASE64 SIMPLE_STUDY_SIGNING_STORE_PASSWORD SIMPLE_STUDY_SIGNING_KEY_ALIAS SIMPLE_STUDY_SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "MISSING_SECRET: $name"
+              exit 1
+            fi
+          done
+
           KEYSTORE_FILE="$RUNNER_TEMP/simple-study-preview.p12"
-          printf '%s' "$SIMPLE_STUDY_SIGNING_KEY_BASE64" | base64 --decode > "$KEYSTORE_FILE"
-          keytool -list -keystore "$KEYSTORE_FILE" -storetype PKCS12 -storepass "$SIMPLE_STUDY_SIGNING_STORE_PASSWORD" -alias "$SIMPLE_STUDY_SIGNING_KEY_ALIAS" >/dev/null
-          echo "Signing keystore and configured alias validated."
+          if ! printf '%s' "$SIMPLE_STUDY_SIGNING_KEY_BASE64" | base64 --decode > "$KEYSTORE_FILE"; then
+            echo "BASE64_DECODE_FAILED: check the saved Base64 secret for accidental edits or truncation."
+            exit 1
+          fi
+          if [ ! -s "$KEYSTORE_FILE" ]; then
+            echo "KEYSTORE_FILE_EMPTY"
+            exit 1
+          fi
+          echo "BASE64_DECODE_OK"
+
+          if ! keytool -list -keystore "$KEYSTORE_FILE" -storetype PKCS12 -storepass "$SIMPLE_STUDY_SIGNING_STORE_PASSWORD" >/dev/null 2>&1; then
+            echo "KEYSTORE_OR_STORE_PASSWORD_FAILED: decoded file could not be opened with the configured store password."
+            exit 1
+          fi
+          echo "KEYSTORE_AND_STORE_PASSWORD_OK"
+
+          if ! keytool -list -keystore "$KEYSTORE_FILE" -storetype PKCS12 -storepass "$SIMPLE_STUDY_SIGNING_STORE_PASSWORD" -alias "$SIMPLE_STUDY_SIGNING_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "ALIAS_NOT_FOUND: configured alias does not match an entry in the keystore."
+            exit 1
+          fi
+          echo "CONFIGURED_ALIAS_OK"
 
       - name: Build Simple Study APK
         env:
