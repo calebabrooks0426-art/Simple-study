@@ -7,8 +7,8 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
 
 /**
- * Extracts selectable text from text-based PDFs entirely on the device.
- * Scanned/image-only PDFs will need OCR, which is the next milestone.
+ * Extracts selectable PDF text one original page at a time.
+ * Scanned/image-only pages require OCR and are not interpreted as text.
  */
 object PdfTextExtractor {
     @Volatile
@@ -22,9 +22,12 @@ object PdfTextExtractor {
         }
     }
 
-    fun extract(context: Context, file: File): String {
+    fun extractPageRange(context: Context, file: File, startPage: Int, endPage: Int): String {
         require(file.isFile && file.extension.equals("pdf", ignoreCase = true)) {
             "Please choose a PDF file."
+        }
+        require(startPage >= 1 && endPage >= startPage) {
+            "Please choose a valid page range."
         }
         initialize(context)
 
@@ -32,10 +35,27 @@ object PdfTextExtractor {
             require(!document.isEncrypted) {
                 "This PDF is password-protected and cannot be read yet."
             }
-            val stripper = PDFTextStripper().apply {
-                sortByPosition = true
+            require(endPage <= document.numberOfPages) {
+                "The ending page is beyond this document's ${document.numberOfPages} pages."
             }
-            return stripper.getText(document).trim()
+
+            val output = StringBuilder()
+            for (pageNumber in startPage..endPage) {
+                val stripper = PDFTextStripper().apply {
+                    sortByPosition = true
+                    startPage = pageNumber
+                    endPage = pageNumber
+                }
+                val pageText = stripper.getText(document).trim()
+                if (pageText.isNotBlank()) {
+                    output.append("========== ORIGINAL PDF PAGE ")
+                        .append(pageNumber)
+                        .append(" ==========\n")
+                        .append(pageText)
+                        .append("\n\n")
+                }
+            }
+            return output.toString().trim()
         }
     }
 }
