@@ -118,15 +118,19 @@ class MainActivity : ComponentActivity() {
                                 files = trashFolder.listFiles()?.filter { it.isFile }?.sortedBy { it.name.lowercase(Locale.getDefault()) } ?: emptyList(),
                                 onBack = { showTrash = false },
                                 onRestore = { trashed ->
-                                    var destination = File(libraryFolder, trashed.name)
-                                    if (destination.exists()) {
+                                    val originalName = trashed.name
+                                    var destination = File(libraryFolder, originalName)
+                                    val hadNameConflict = destination.exists()
+                                    if (hadNameConflict) {
                                         val base = trashed.nameWithoutExtension
                                         val ext = trashed.extension.takeIf { it.isNotBlank() }?.let { ".${it}" } ?: ""
                                         destination = File(libraryFolder, "${base}_restored_${System.currentTimeMillis()}${ext}")
-                                        val assignments = preferences.getStringSet("assignments:${trashed.name}", emptySet())?.toSet() ?: emptySet()
-                                        preferences.edit().putStringSet("assignments:${destination.name}", assignments).remove("assignments:${trashed.name}").apply()
                                     }
                                     if (trashed.renameTo(destination)) {
+                                        if (hadNameConflict) {
+                                            val assignments = preferences.getStringSet("assignments:${originalName}", emptySet())?.toSet() ?: emptySet()
+                                            preferences.edit().putStringSet("assignments:${destination.name}", assignments).remove("assignments:${originalName}").apply()
+                                        }
                                         message = "Restored to My Study Materials. Its subject assignments were preserved."
                                         showTrash = false
                                     } else message = "Could not restore this material. It remains in Recently Removed."
