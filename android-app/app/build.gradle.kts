@@ -12,12 +12,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "org.simplestudy.app.preview"
+        applicationId = "org.simplestudy.app.preview2"
         minSdk = 23
         // Conservative runtime target for the Android 13 compatibility test.
         targetSdk = 32
-        versionCode = 3
-        versionName = "0.1.2-preview"
+        versionCode = 4
+        versionName = "0.1.3-preview"
     }
 
     // Use the persistent private signing key in CI so future Preview APKs
