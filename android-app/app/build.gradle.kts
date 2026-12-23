@@ -11,8 +11,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Separate identity: this app can live beside Simple Study Review.
-        applicationId = "org.simplestudy.app.next"
+        // Fresh permanent identity so this installs alongside the older Preview app.
+        applicationId = "org.simplestudy.app.mobile"
         minSdk = 23
         targetSdk = 32
         versionCode = 1
