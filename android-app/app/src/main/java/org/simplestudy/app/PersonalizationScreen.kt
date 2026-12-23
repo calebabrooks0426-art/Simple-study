@@ -148,7 +148,7 @@ fun PersonalizationScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Text("Curriculum-based learning", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
-                        Text("Simple Study will use your saved location, district, grade, and curriculum when verified standards are available. District-specific alignment takes priority; otherwise the app must clearly fall back to verified state/provincial or national standards, or your uploaded school materials. It must never invent district requirements.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        Text("When a verified standards dataset is available, Simple Study should prefer district-specific standards, then clearly fall back to verified state/provincial standards or your uploaded school curriculum materials. This build does not yet include verified district curriculum maps for most locations, so it will disclose that limitation rather than invent requirements.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(6.dp))
                         Text("Automatic curriculum alignment", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
                         Text("When enabled, location and learning level are used as defaults where verified information supports them. You can still customize individual subjects below.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
