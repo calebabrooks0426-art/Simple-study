@@ -8,6 +8,7 @@ on:
       - simple-study
       - simple-study-review
       - simple-study-build49
+      - simple-study-build50
     paths:
       - "android-app/**"
       - ".github/workflows/android-build.yml"
