@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             var selectedSubject by remember { mutableStateOf<Subject?>(null) }
-            var openedPdf by remember { mutableStateOf<File?>(null) }
+            var openedMaterial by remember { mutableStateOf<File?>(null) }
             var message by remember { mutableStateOf<String?>(null) }
             val materials = remember { mutableStateListOf<StudyFile>() }
 
@@ -100,16 +100,43 @@ class MainActivity : ComponentActivity() {
             )) {
                 Surface(Modifier.fillMaxSize(), color = PageBg) {
                     when {
-                        openedPdf != null -> PdfReaderScreen(openedPdf!!, onBack = { openedPdf = null })
+                        openedMaterial != null -> {
+                            val material = openedMaterial!!
+                            if (material.extension.equals("pdf", true)) {
+                                PdfReaderScreen(
+                                    material,
+                                    onBack = { openedMaterial = null },
+                                    onSaveExtracted = { pageRange, extracted ->
+                                        runCatching {
+                                            saveExtractedMaterial(material, pageRange, extracted)
+                                            refreshLibrary()
+                                            null
+                                        }.getOrElse { "Could not save this extracted material: ${it.message}" }
+                                    }
+                                )
+                            } else {
+                                TextMaterialScreen(material, onBack = { openedMaterial = null })
+                            }
+                        }
                         selectedSubject != null -> {
                             val subject = selectedSubject!!
                             SubjectScreen(
-                                subject, materials.filter { it.subject == subject.key }, message,
+                                subject,
+                                if (subject.key == "Library") materials.toList() else materials.filter { it.subject == subject.key },
+                                subjects,
+                                message,
                                 onBack = { selectedSubject = null; message = null },
                                 onImport = { importLauncher.launch(arrayOf("*/*")) },
                                 onOpen = { item ->
-                                    if (item.file.extension.equals("pdf", true)) openedPdf = item.file
-                                    else message = "The in-app reader currently supports PDFs. More file types are coming."
+                                    when {
+                                        item.file.extension.equals("pdf", true) || item.file.extension.equals("txt", true) ->
+                                            openedMaterial = item.file
+                                        else -> message = "The in-app reader currently supports PDFs and saved text materials."
+                                    }
+                                },
+                                onAssign = { item, target ->
+                                    preferences.edit().putString(item.file.name, target.key).apply()
+                                    refreshLibrary()
                                 },
                                 onRemove = { item ->
                                     // Keep the original in the master library; only change its subject assignment.
@@ -125,6 +152,31 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun saveExtractedMaterial(source: File, pageRange: String, extractedText: String): File {
+        val rangeNumbers = Regex("\\d+").findAll(pageRange).map { it.value }.toList()
+        val rangeSuffix = if (rangeNumbers.size >= 2) "pages_${rangeNumbers[0]}_${rangeNumbers[1]}" else "extracted_text"
+        val baseName = "${source.nameWithoutExtension}_${rangeSuffix}"
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        var destination = File(libraryFolder, "$baseName.txt")
+        var suffix = 2
+        while (destination.exists()) {
+            destination = File(libraryFolder, "${baseName}_$suffix.txt")
+            suffix++
+        }
+        val savedContent = buildString {
+            appendLine("SIMPLE STUDY — EXTRACTED STUDY MATERIAL")
+            appendLine("Source PDF: ${source.name}")
+            appendLine("Original PDF pages: $pageRange")
+            appendLine("The original PDF is preserved separately in My Study Materials.")
+            appendLine()
+            appendLine("========== EXTRACTED CONTENT ==========")
+            appendLine(extractedText)
+        }
+        destination.writeText(savedContent, Charsets.UTF_8)
+        preferences.edit().putString(destination.name, "Library").apply()
+        return destination
     }
 
     private fun queryDisplayName(uri: Uri): String? {
@@ -197,7 +249,17 @@ private fun HomeScreen(filesCount: Int, subjects: List<Subject>, onSubject: (Sub
 }
 
 @Composable
-private fun SubjectScreen(subject: Subject, files: List<StudyFile>, message: String?, onBack: () -> Unit, onImport: () -> Unit, onOpen: (StudyFile) -> Unit, onRemove: (StudyFile) -> Unit) {
+private fun SubjectScreen(
+    subject: Subject,
+    files: List<StudyFile>,
+    allSubjects: List<Subject>,
+    message: String?,
+    onBack: () -> Unit,
+    onImport: () -> Unit,
+    onOpen: (StudyFile) -> Unit,
+    onAssign: (StudyFile, Subject) -> Unit,
+    onRemove: (StudyFile) -> Unit
+) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().background(StudyBlue).padding(18.dp)) {
             Text("‹  All Subjects", color = Color.White, modifier = Modifier.clickable { onBack() })
@@ -224,8 +286,27 @@ private fun SubjectScreen(subject: Subject, files: List<StudyFile>, message: Str
                             Column(Modifier.padding(14.dp)) {
                                 Text(item.file.name, color = DeepBlue, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpen(item) })
                                 Text(if (item.file.extension.equals("pdf", true)) "PDF • Tap the title to open and read" else "Tap to open • Additional reader support coming", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                                Text(
+                                    if (subject.key == "Library") "Master library • Assigned to: ${allSubjects.firstOrNull { it.key == item.subject }?.name ?: "My Study Materials"}"
+                                    else "Assigned to this subject • Original remains in My Study Materials",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFF64748B)
+                                )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    if (subject.key != "Library") {
+                                    if (subject.key == "Library") {
+                                        var expanded by remember(item.file.name) { mutableStateOf(false) }
+                                        Box {
+                                            TextButton(onClick = { expanded = true }) { Text("Assign to subject") }
+                                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                                allSubjects.forEach { target ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(target.name) },
+                                                        onClick = { expanded = false; onAssign(item, target) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    } else {
                                         TextButton(onClick = { onRemove(item) }) { Text("Move to My Study Materials") }
                                     }
                                 }
@@ -239,7 +320,7 @@ private fun SubjectScreen(subject: Subject, files: List<StudyFile>, message: Str
 }
 
 @Composable
-private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
+private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (String, String) -> String?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var extractingText by remember(file) { mutableStateOf(false) }
@@ -249,6 +330,7 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
     var extractedText by remember(file) { mutableStateOf<String?>(null) }
     var extractedPageRange by remember(file) { mutableStateOf("") }
     var extractionError by remember(file) { mutableStateOf<String?>(null) }
+    var saveConfirmation by remember(file) { mutableStateOf<String?>(null) }
     val pageCount by produceState<Int?>(initialValue = null, file) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -376,7 +458,29 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
                 }
             },
             confirmButton = {
+                TextButton(onClick = {
+                    val saveError = onSaveExtracted(extractedPageRange, text)
+                    if (saveError == null) {
+                        saveConfirmation = "Saved to My Study Materials. The original PDF remains untouched."
+                        extractedText = null
+                    } else {
+                        extractionError = saveError
+                    }
+                }) { Text("Save to My Study Materials") }
+            },
+            dismissButton = {
                 TextButton(onClick = { extractedText = null }) { Text("Done") }
+            }
+        )
+    }
+
+    saveConfirmation?.let { confirmation ->
+        AlertDialog(
+            onDismissRequest = { saveConfirmation = null },
+            title = { Text("Material saved") },
+            text = { Text(confirmation) },
+            confirmButton = {
+                TextButton(onClick = { saveConfirmation = null }) { Text("OK") }
             }
         )
     }
@@ -390,6 +494,37 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit) {
                 TextButton(onClick = { extractionError = null }) { Text("OK") }
             }
         )
+    }
+}
+
+@Composable
+private fun TextMaterialScreen(file: File, onBack: () -> Unit) {
+    val content by produceState<String?>(initialValue = null, file) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { file.readText(Charsets.UTF_8) }
+                .getOrElse { "This saved text material could not be opened: ${it.message}" }
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().background(StudyBlue).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("‹ My Study Materials", color = Color.White, modifier = Modifier.clickable { onBack() })
+        }
+        Text(file.name, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.titleLarge, color = DeepBlue, fontWeight = FontWeight.Bold)
+        if (content == null) {
+            Text("Opening saved material…", modifier = Modifier.padding(16.dp))
+        } else {
+            SelectionContainer {
+                Text(
+                    content.orEmpty(),
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    color = Color(0xFF1F2937)
+                )
+            }
+        }
     }
 }
 
