@@ -22,19 +22,27 @@ fun PersonalizationScreen(
 ) {
     var country by remember { mutableStateOf(preferences.getString("learning_country", "") ?: "") }
     var stateProvince by remember { mutableStateOf(preferences.getString("learning_state_province", "") ?: "") }
+    var city by remember { mutableStateOf(preferences.getString("learning_city", "") ?: "") }
     var county by remember { mutableStateOf(preferences.getString("learning_county", "") ?: "") }
     var district by remember { mutableStateOf(preferences.getString("learning_district", "") ?: "") }
     var school by remember { mutableStateOf(preferences.getString("learning_school", "") ?: "") }
     var grade by remember { mutableStateOf(preferences.getString("learning_grade", "") ?: "") }
     var curriculum by remember { mutableStateOf(preferences.getString("learning_curriculum", "") ?: "") }
     var automatic by remember { mutableStateOf(preferences.getBoolean("learning_auto_alignment", true)) }
+    var driverEdClass by remember { mutableStateOf(preferences.getBoolean("learning_driver_ed_class", false)) }
+    val normalizedGrade = grade.trim().lowercase()
+    val isElementary = normalizedGrade.contains("elementary") || normalizedGrade.contains("kindergarten") ||
+        normalizedGrade == "k" || normalizedGrade.matches(Regex("(grade\\s*)?[1-5]")) ||
+        normalizedGrade.matches(Regex("[1-5](st|nd|rd|th)\\s+grade"))
     var showTutorial by remember { mutableStateOf(false) }
 
     fun saveGlobal() {
         preferences.edit()
             .putString("learning_country", country)
             .putString("learning_state_province", stateProvince)
+            .putString("learning_city", city)
             .putString("learning_county", county)
+            .putBoolean("learning_driver_ed_class", driverEdClass)
             .putString("learning_district", district)
             .putString("learning_school", school)
             .putString("learning_grade", grade)
@@ -60,14 +68,16 @@ fun PersonalizationScreen(
                     Text("Learning location and curriculum", style = MaterialTheme.typography.titleLarge, color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
                     TextButton(onClick = { showTutorial = true }) { Text("How it works") }
                 }
-                Text("These details can help Simple Study match learning content to the right region and curriculum. Leave anything blank if you prefer.", color = Color(0xFF64748B))
+                Text("Add as much or as little as you want. City, county, district, and school are optional; you can type a name manually when a verified suggestion is unavailable.", color = Color(0xFF64748B))
             }
             item {
                 OutlinedTextField(country, { country = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("Country") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(stateProvince, { stateProvince = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("State / Province / Region") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(county, { county = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("County") }, singleLine = true)
+                OutlinedTextField(city, { city = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("City or town (optional)") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(county, { county = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("County (optional)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(district, { district = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School district") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
@@ -80,8 +90,11 @@ fun PersonalizationScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text("Curriculum-based learning", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                        Text("Simple Study will use your saved location, district, grade, and curriculum when verified standards are available. District-specific alignment takes priority; otherwise the app must clearly fall back to verified state/provincial or national standards, or your uploaded school materials. It must never invent district requirements.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(6.dp))
                         Text("Automatic curriculum alignment", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
-                        Text("When enabled, Simple Study can use your location and learning level as defaults where supported. You can still customize individual subjects below.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        Text("When enabled, location and learning level are used as defaults where verified information supports them. You can still customize individual subjects below.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(if (automatic) "Automatic settings enabled" else "Manual subject settings", color = Color(0xFF334155))
                             Switch(checked = automatic, onCheckedChange = { automatic = it; saveGlobal() })
@@ -117,6 +130,20 @@ fun PersonalizationScreen(
                             singleLine = true
                         )
                         Text("Leave blank to use your general learning level.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            item {
+                if (!isElementary) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            Text("Driver's Ed Class", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                            Text("This is separate from your regular academic grade and does not change the Driver's Permit subject folder.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("I am currently taking Driver's Ed", modifier = Modifier.weight(1f), color = Color(0xFF334155))
+                                Checkbox(checked = driverEdClass, onCheckedChange = { driverEdClass = it; saveGlobal() })
+                            }
+                        }
                     }
                 }
             }
