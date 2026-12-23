@@ -48,7 +48,7 @@ private val subjects = listOf(
     Subject("Science", "🔬", "Explore how the world works", "Science"),
     Subject("English", "📚", "Reading, writing, and vocabulary", "English")
 )
-private data class StudyFile(val file: File, val subject: String)
+private data class StudyFile(val file: File, val subjects: Set<String>)
 private data class RenderedPage(val bitmap: Bitmap?, val error: String? = null)
 
 class MainActivity : ComponentActivity() {
@@ -70,8 +70,12 @@ class MainActivity : ComponentActivity() {
                 val files = libraryFolder.listFiles()?.filter { it.isFile } ?: emptyList()
                 files.sortedBy { it.name.lowercase(Locale.getDefault()) }.forEach { file ->
                     val guessed = if (file.name.contains("driver", true) || file.name.contains("handbook", true) || file.name.contains("permit", true)) "Driving" else "Library"
-                    val assigned = preferences.getString(file.name, guessed) ?: guessed
-                    materials.add(StudyFile(file, assigned))
+                    val assignments = preferences.getStringSet("assignments:${file.name}", null)
+                        ?: preferences.getString(file.name, guessed)?.let { legacy ->
+                            if (legacy == "Library") emptySet() else setOf(legacy)
+                        }
+                        ?: if (guessed == "Library") emptySet() else setOf(guessed)
+                    materials.add(StudyFile(file, assignments.toSet()))
                 }
             }
             LaunchedEffect(Unit) { refreshLibrary() }
@@ -90,7 +94,11 @@ class MainActivity : ComponentActivity() {
                         contentResolver.openInputStream(uri)?.use { input ->
                             destination.outputStream().use { output -> input.copyTo(output) }
                         }
-                        preferences.edit().putString(destination.name, selectedSubject?.key ?: "Library").apply()
+                        val initialAssignments = selectedSubject?.key?.takeIf { it != "Library" }?.let { setOf(it) } ?: emptySet()
+                        preferences.edit()
+                            .putStringSet("assignments:${destination.name}", initialAssignments)
+                            .remove(destination.name)
+                            .apply()
                     }.onFailure { message = "One of the files could not be imported: ${it.message}" }
                 }
                 refreshLibrary()
@@ -152,7 +160,7 @@ class MainActivity : ComponentActivity() {
                             val subject = selectedSubject!!
                             SubjectScreen(
                                 subject,
-                                if (subject.key == "Library") materials.toList() else materials.filter { it.subject == subject.key },
+                                if (subject.key == "Library") materials.toList() else materials.filter { subject.key in it.subjects },
                                 subjects,
                                 message,
                                 onBack = { selectedSubject = null; message = null },
@@ -165,12 +173,21 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onAssign = { item, target ->
-                                    preferences.edit().putString(item.file.name, target.key).apply()
+                                    // A master-library material can belong to several subjects without duplicate files.
+                                    val updated = item.subjects + target.key
+                                    preferences.edit()
+                                        .putStringSet("assignments:${item.file.name}", updated)
+                                        .remove(item.file.name)
+                                        .apply()
                                     refreshLibrary()
                                 },
                                 onRemove = { item ->
-                                    // Keep the original in the master library; only change its subject assignment.
-                                    preferences.edit().putString(item.file.name, "Library").apply()
+                                    // Remove only this subject assignment; preserve the master-library original and other assignments.
+                                    val updated = item.subjects - subject.key
+                                    preferences.edit()
+                                        .putStringSet("assignments:${item.file.name}", updated)
+                                        .remove(item.file.name)
+                                        .apply()
                                     refreshLibrary()
                                 }
                             )
@@ -205,7 +222,7 @@ class MainActivity : ComponentActivity() {
             appendLine(extractedText)
         }
         destination.writeText(savedContent, Charsets.UTF_8)
-        preferences.edit().putString(destination.name, "Library").apply()
+        preferences.edit().putStringSet("assignments:${destination.name}", emptySet()).remove(destination.name).apply()
         return destination
     }
 
@@ -329,19 +346,22 @@ private fun SubjectScreen(
                             Column(Modifier.padding(14.dp)) {
                                 Text(item.file.name, color = DeepBlue, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpen(item) })
                                 Text(if (item.file.extension.equals("pdf", true)) "PDF • Tap the title to open and read" else "Tap to open • Additional reader support coming", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                                val assignedSubjectNames = allSubjects.filter { it.key in item.subjects }.map { it.name }
                                 Text(
-                                    if (subject.key == "Library") "Master library • Assigned to: ${allSubjects.firstOrNull { it.key == item.subject }?.name ?: "My Study Materials"}"
-                                    else "Assigned to this subject • Original remains in My Study Materials",
+                                    if (subject.key == "Library") {
+                                        if (assignedSubjectNames.isEmpty()) "Master library • Not assigned to a subject yet"
+                                        else "Master library • Assigned to: ${assignedSubjectNames.joinToString()}"
+                                    } else "Assigned to this subject • Original remains in My Study Materials",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color(0xFF64748B)
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    var expanded by remember(item.file.name, subject.key) { mutableStateOf(false) }
                                     if (subject.key == "Library") {
-                                        var expanded by remember(item.file.name) { mutableStateOf(false) }
                                         Box {
                                             TextButton(onClick = { expanded = true }) { Text("Assign to subject") }
                                             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                                allSubjects.forEach { target ->
+                                                allSubjects.filter { it.key !in item.subjects }.forEach { target ->
                                                     DropdownMenuItem(
                                                         text = { Text(target.name) },
                                                         onClick = { expanded = false; onAssign(item, target) }
@@ -350,7 +370,20 @@ private fun SubjectScreen(
                                             }
                                         }
                                     } else {
-                                        TextButton(onClick = { onRemove(item) }) { Text("Move to My Study Materials") }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box {
+                                                TextButton(onClick = { expanded = true }) { Text("Also assign to…") }
+                                                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                                    allSubjects.filter { it.key != subject.key && it.key !in item.subjects }.forEach { target ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(target.name) },
+                                                            onClick = { expanded = false; onAssign(item, target) }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            TextButton(onClick = { onRemove(item) }) { Text("Remove from this subject") }
+                                        }
                                     }
                                 }
                             }
