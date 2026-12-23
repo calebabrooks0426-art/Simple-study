@@ -38,6 +38,8 @@ fun PersonalizationScreen(
     var showTutorial by remember { mutableStateOf(false) }
     var countryMenuExpanded by remember { mutableStateOf(false) }
     var regionMenuExpanded by remember { mutableStateOf(false) }
+    var citySuggestionExpanded by remember { mutableStateOf(false) }
+    val cityMatch = LocationSuggestions.forCity(stateProvince, city)
     val countryOptions = remember {
         Locale.getISOCountries().map { Locale("", it).getDisplayCountry(Locale.getDefault()) }.distinct().sorted()
     }
@@ -132,7 +134,39 @@ fun PersonalizationScreen(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(city, { city = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("City or town (optional)") }, singleLine = true)
+                Box {
+                    OutlinedTextField(
+                        city,
+                        { city = it; citySuggestionExpanded = true; saveGlobal() },
+                        Modifier.fillMaxWidth(),
+                        label = { Text("City or town (optional)") },
+                        singleLine = true
+                    )
+                    DropdownMenu(
+                        expanded = citySuggestionExpanded && cityMatch != null,
+                        onDismissRequest = { citySuggestionExpanded = false }
+                    ) {
+                        cityMatch?.let { match ->
+                            DropdownMenuItem(
+                                text = { Text("${match.city} → ${match.county} → ${match.district}") },
+                                onClick = {
+                                    city = match.city
+                                    if (county.isBlank()) county = match.county
+                                    if (district.isBlank()) district = match.district
+                                    citySuggestionExpanded = false
+                                    saveGlobal()
+                                }
+                            )
+                        }
+                    }
+                }
+                cityMatch?.let { match ->
+                    Text(
+                        "Verified suggestion available: ${match.county} • ${match.district}. Choose the suggestion to fill blank fields; you can still edit them.",
+                        color = Color(0xFF64748B),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(county, { county = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("County (optional; type if not listed)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
