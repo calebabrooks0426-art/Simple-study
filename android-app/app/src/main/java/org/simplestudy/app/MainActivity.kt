@@ -703,6 +703,7 @@ private fun RecentlyRemovedScreen(
 
 @Composable
 private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (String, String) -> String?) {
+    val colors = SimpleStudyColors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var extractingText by remember(file) { mutableStateOf(false) }
@@ -722,8 +723,8 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
         }
     }
     var currentPage by remember(file) { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().background(StudyBlue).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(colors.Page)) {
+        Row(Modifier.fillMaxWidth().background(colors.Navy).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("‹ Library", color = Color.White, modifier = Modifier.clickable { onBack() })
             Spacer(Modifier.width(14.dp))
             Text(file.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
@@ -742,14 +743,14 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
             pageCount == null -> Text("Opening PDF…", modifier = Modifier.padding(16.dp))
             pageCount == 0 -> Text("This PDF could not be opened. It may be damaged or password-protected.", modifier = Modifier.padding(16.dp))
             else -> {
-                Text("Page ${currentPage + 1} of $pageCount • Pinch to zoom", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = DeepBlue)
+                Text("Page ${currentPage + 1} of $pageCount • Pinch to zoom", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = colors.Text)
                 // Give the page the full space between the page label and navigation bar.
                 // PdfPage fits the complete PDF page inside these screen bounds.
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     PdfPage(file, currentPage, Modifier.fillMaxSize())
                 }
                 Row(
-                    Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().background(colors.Surface).padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -784,7 +785,7 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
                         label = { Text("Ending page") },
                         singleLine = true
                     )
-                    Text("Tip: Start with a small range so you can check the extracted content before working with a whole chapter.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                    Text("Tip: Start with a small range so you can check the extracted content before working with a whole chapter.", style = MaterialTheme.typography.bodySmall, color = colors.MutedText)
                 }
             },
             confirmButton = {
