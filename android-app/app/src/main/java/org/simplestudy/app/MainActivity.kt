@@ -757,7 +757,7 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
                     OutlinedButton(onClick = { currentPage = (currentPage - 1).coerceAtLeast(0) }, enabled = currentPage > 0) {
                         Text("← Previous")
                     }
-                    Text("${currentPage + 1} / $pageCount", color = DeepBlue, fontWeight = FontWeight.SemiBold)
+                    Text("${currentPage + 1} / $pageCount", color = colors.Text, fontWeight = FontWeight.SemiBold)
                     Button(onClick = { currentPage = (currentPage + 1).coerceAtMost(pageCount!! - 1) }, enabled = currentPage < pageCount!! - 1) {
                         Text("Next →")
                     }
