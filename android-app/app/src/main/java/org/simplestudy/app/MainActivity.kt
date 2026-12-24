@@ -613,26 +613,72 @@ private fun RecentlyRemovedScreen(
     onRestore: (File) -> Unit,
     onPermanentDelete: (File) -> Unit
 ) {
+    val colors = SimpleStudyColors
     var pendingDelete by remember { mutableStateOf<File?>(null) }
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(StudyBlue).padding(18.dp)) {
-            Text("‹ My Study Materials", color = Color.White, modifier = Modifier.clickable { onBack() })
-            Spacer(Modifier.height(10.dp))
-            Text("Recently Removed", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Items stay here until you restore them or deliberately delete them.", color = Color.White.copy(alpha = .92f))
+    Column(Modifier.fillMaxSize().background(colors.Page)) {
+        Column(
+            Modifier.fillMaxWidth().background(colors.Navy)
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+        ) {
+            Text("‹  My Study Materials", color = Color.White, modifier = Modifier.clickable { onBack() })
+            Spacer(Modifier.height(14.dp))
+            Text("Recently Removed", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Your materials wait here until you restore them or choose to permanently delete them.",
+                color = Color.White.copy(alpha = .86f),
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
         if (files.isEmpty()) {
-            Text("Nothing in Recently Removed.", modifier = Modifier.padding(18.dp), color = DeepBlue)
+            Column(
+                Modifier.fillMaxWidth().padding(20.dp)
+                    .background(colors.Surface, RoundedCornerShape(20.dp)).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("🗂️", style = MaterialTheme.typography.headlineLarge)
+                Spacer(Modifier.height(10.dp))
+                Text("Your Recently Removed area is empty", color = colors.Text, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text("Materials you remove from your library will appear here.", color = colors.MutedText)
+            }
         } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 items(files, key = { it.name }) { file ->
-                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                            Text(file.name, color = DeepBlue, fontWeight = FontWeight.Bold)
-                            Text("Stored inside Simple Study. Your Android Files original is not affected.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = colors.Surface)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("📄", style = MaterialTheme.typography.headlineSmall)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(file.name, color = colors.Text, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "Stored inside Simple Study",
+                                        color = colors.MutedText,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Your original file in Android Files is not affected.",
+                                color = colors.MutedText,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Spacer(Modifier.height(8.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { onRestore(file) }) { Text("Restore") }
-                                TextButton(onClick = { pendingDelete = file }) { Text("Permanently delete") }
+                                TextButton(onClick = { onRestore(file) }) { Text("Restore", color = colors.Blue) }
+                                TextButton(onClick = { pendingDelete = file }) {
+                                    Text("Permanently delete", color = colors.Error)
+                                }
                             }
                         }
                     }
@@ -645,7 +691,11 @@ private fun RecentlyRemovedScreen(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Permanently delete this material?") },
             text = { Text("This permanently deletes the copy stored in Simple Study and cannot be undone. It does not delete the original file in Android Files. Any generated study sets remain untouched.") },
-            confirmButton = { TextButton(onClick = { pendingDelete = null; onPermanentDelete(file) }) { Text("Permanently delete") } },
+            confirmButton = {
+                TextButton(onClick = { pendingDelete = null; onPermanentDelete(file) }) {
+                    Text("Permanently delete", color = colors.Error)
+                }
+            },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
         )
     }
@@ -831,44 +881,71 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
 
 @Composable
 private fun TextMaterialScreen(file: File, onBack: () -> Unit, onCreateStudySet: (String) -> Unit) {
+    val colors = SimpleStudyColors
     val content by produceState<String?>(initialValue = null, file) {
         value = withContext(Dispatchers.IO) {
             runCatching { file.readText(Charsets.UTF_8) }
                 .getOrElse { "This saved text material could not be opened: ${it.message}" }
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().background(StudyBlue).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Column(Modifier.fillMaxSize().background(colors.Page)) {
+        Column(
+            Modifier.fillMaxWidth().background(colors.Navy)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
-            Text("‹ My Study Materials", color = Color.White, modifier = Modifier.clickable { onBack() })
+            Text("‹  My Study Materials", color = Color.White, modifier = Modifier.clickable { onBack() })
+            Spacer(Modifier.height(12.dp))
+            Text("Reading material", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelLarge)
+            Text(
+                file.name,
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2
+            )
         }
-        Text(file.name, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            style = MaterialTheme.typography.titleLarge, color = DeepBlue, fontWeight = FontWeight.Bold)
         if (content == null) {
-            Text("Opening saved material…", modifier = Modifier.padding(16.dp))
+            Text("Opening saved material…", modifier = Modifier.padding(20.dp), color = colors.MutedText)
         } else {
-            Column(Modifier.fillMaxSize()) {
-                Button(
-                    onClick = { onCreateStudySet(content.orEmpty()) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = colors.Surface)
                 ) {
-                    Text("✨  Create Study Set from This Material")
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Ready to study?", color = colors.Text, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            "Create a starter study set from this material. Review generated content for accuracy.",
+                            color = colors.MutedText,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = { onCreateStudySet(content.orEmpty()) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("✨  Create Study Set")
+                        }
+                    }
                 }
-                Text(
-                    "Creates starter flashcards, source-based questions, notes, and glossary context. Review generated content for accuracy.",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF64748B)
-                )
-                SelectionContainer {
-                    Text(
-                        content.orEmpty(),
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                            .verticalScroll(rememberScrollState()).padding(16.dp),
-                        color = Color(0xFF1F2937)
-                    )
+                Spacer(Modifier.height(14.dp))
+                Text("YOUR MATERIAL", color = colors.MutedText, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(8.dp))
+                Card(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = colors.Surface)
+                ) {
+                    SelectionContainer {
+                        Text(
+                            content.orEmpty(),
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                            color = colors.Text,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
                 }
             }
         }
