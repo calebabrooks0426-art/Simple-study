@@ -38,9 +38,9 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
-private val StudyBlue = Color(0xFF2563EB)
-private val DeepBlue = Color(0xFF1E3A8A)
-private val PageBg = Color(0xFFF4F7FB)
+private val StudyBlue = SimpleStudyColors.Blue
+private val DeepBlue = SimpleStudyColors.Navy
+private val PageBg = SimpleStudyColors.Page
 private data class Subject(val name: String, val icon: String, val description: String, val key: String)
 private val subjects = listOf(
     Subject("Driver's Permit", "🚗", "Road signs, rules, and safe driving", "Driving"),
@@ -107,11 +107,8 @@ class MainActivity : ComponentActivity() {
                 refreshLibrary()
             }
 
-            MaterialTheme(colorScheme = lightColorScheme(
-                primary = StudyBlue, onPrimary = Color.White, secondary = DeepBlue,
-                background = PageBg, surface = Color.White, onSurface = Color(0xFF1F2937)
-            )) {
-                Surface(Modifier.fillMaxSize(), color = PageBg) {
+            SimpleStudyTheme {
+                Surface(Modifier.fillMaxSize(), color = SimpleStudyColors.Page) {
                     when {
                         showTrash -> {
                             RecentlyRemovedScreen(
@@ -235,9 +232,16 @@ class MainActivity : ComponentActivity() {
                                 onTrash = { showTrash = true }
                             )
                         }
-                        else -> HomeScreen(materials.size, subjects, { selectedSubject = it }, { showPersonalization = true }) {
-                            selectedSubject = Subject("My Study Materials", "📂", "All your imported learning resources", "Library")
-                        }
+                        else -> HomeScreen(
+                            filesCount = materials.size,
+                            subjects = subjects,
+                            onSubject = { selectedSubject = it },
+                            onPersonalize = { showPersonalization = true },
+                            onLibrary = {
+                                selectedSubject = Subject("My Study Materials", "📂", "All your imported learning resources", "Library")
+                            },
+                            onImport = { importLauncher.launch(arrayOf("*/*")) }
+                        )
                     }
                 }
             }
@@ -276,77 +280,159 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(filesCount: Int, subjects: List<Subject>, onSubject: (Subject) -> Unit, onPersonalize: () -> Unit, onLibrary: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+private fun HomeScreen(
+    filesCount: Int,
+    subjects: List<Subject>,
+    onSubject: (Subject) -> Unit,
+    onPersonalize: () -> Unit,
+    onLibrary: () -> Unit,
+    onImport: () -> Unit
+) {
+    val colors = SimpleStudyColors
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
         item {
-            Column(Modifier.fillMaxWidth().background(StudyBlue).padding(start = 22.dp, end = 22.dp, top = 34.dp, bottom = 28.dp)) {
-                Text("Simple Study", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                Text("Learn • Practice • Test • Improve", color = Color.White.copy(alpha = .92f), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(22.dp))
-                Text("Your learning journey starts here.", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+            Column(
+                modifier = Modifier.fillMaxWidth().background(colors.Navy)
+                    .padding(horizontal = 22.dp, vertical = 24.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(48.dp)
+                            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) { Text("🦉", style = MaterialTheme.typography.headlineMedium) }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("SIMPLE STUDY", color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.labelLarge)
+                        Text("Your learning space", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+                Text("Learn at your own pace.", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Bring your materials together. Build understanding one step at a time.",
+                    color = Color.White.copy(alpha = 0.86f), style = MaterialTheme.typography.bodyLarge
+                )
+                Spacer(Modifier.height(18.dp))
+                Surface(
+                    color = Color.White, contentColor = colors.Navy,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onImport() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("＋", color = colors.Blue, style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Add study materials", fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        Text("›", color = colors.Blue, style = MaterialTheme.typography.headlineSmall)
+                    }
+                }
             }
         }
         item {
             Column(Modifier.padding(horizontal = 18.dp)) {
-                Text("Welcome back!", style = MaterialTheme.typography.headlineSmall, color = DeepBlue, fontWeight = FontWeight.Bold)
-                Text("Choose a subject and keep building your knowledge.", color = Color(0xFF596273))
+                Text("Welcome back!", color = colors.Navy, style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(4.dp))
+                Text("What would you like to work on today?", color = colors.MutedText, style = MaterialTheme.typography.bodyLarge)
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("My Subjects", style = MaterialTheme.typography.titleLarge, color = DeepBlue, fontWeight = FontWeight.Bold)
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = colors.LightBlue),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.size(52.dp).background(Color.White, RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) { Text("📚", style = MaterialTheme.typography.headlineMedium) }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("My Study Materials", color = colors.Navy, fontWeight = FontWeight.Bold)
+                        Text("$filesCount saved item(s) in your library", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = onLibrary) { Text("Open") }
+                }
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Explore your subjects", color = colors.Navy, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.weight(1f))
-                Text("4 subjects", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                Text("${subjects.size} subjects", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
             }
         }
         items(subjects) { subject ->
-            Card(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clickable { onSubject(subject) }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
-                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(54.dp).background(Color(0xFFE8EFFF), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                        Text(subject.icon, style = MaterialTheme.typography.headlineMedium)
-                    }
-                    Spacer(Modifier.width(15.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).clickable { onSubject(subject) },
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = colors.Surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.size(52.dp).background(colors.LightBlue, RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) { Text(subject.icon, style = MaterialTheme.typography.headlineMedium) }
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = DeepBlue)
-                        Text(subject.description, style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                        Text(subject.name, color = colors.Navy, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(2.dp))
+                        Text(subject.description, color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("›", color = StudyBlue, style = MaterialTheme.typography.headlineMedium)
+                    Text("›", color = colors.Blue, style = MaterialTheme.typography.headlineMedium)
                 }
             }
         }
         item {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clickable { onPersonalize() }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).clickable { onPersonalize() },
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = colors.LightGold),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text("🎯", style = MaterialTheme.typography.headlineMedium)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Personalize Your Learning", color = DeepBlue, fontWeight = FontWeight.Bold)
-                        Text("Set your country, county, school district, school, grade, and individual subject levels.", color = Color(0xFF475569), style = MaterialTheme.typography.bodySmall)
+                        Text("Personalize your learning", color = colors.Navy, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Adjust your learning level, location, and subjects.",
+                            color = colors.MutedText, style = MaterialTheme.typography.bodySmall
+                        )
                     }
-                    Text("›", color = StudyBlue, style = MaterialTheme.typography.headlineMedium)
+                    Text("›", color = colors.Blue, style = MaterialTheme.typography.headlineMedium)
                 }
             }
         }
         item {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clickable { onLibrary() }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EFFF))) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("📂", style = MaterialTheme.typography.headlineMedium)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("My Study Materials", color = DeepBlue, fontWeight = FontWeight.Bold)
-                        Text("$filesCount imported file(s) in your library", color = Color(0xFF475569), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text("›", color = StudyBlue, style = MaterialTheme.typography.headlineMedium)
-                }
-            }
-        }
-        item {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
-                Text("Learn at your own pace.", color = DeepBlue, fontWeight = FontWeight.Bold)
-                Text("Bring your materials together, then turn what you study into practice.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-                Text("Study tools are being built step by step.", color = Color(0xFF64748B), style = MaterialTheme.typography.labelSmall)
-            }
+            Text(
+                "Small steps add up. Keep learning at a pace that works for you.",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                color = colors.MutedText, style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
