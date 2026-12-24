@@ -10,6 +10,7 @@ on:
       - simple-study-build49
       - simple-study-build50
       - simple-study-build51
+      - simple-study-design-v1
     paths:
       - "android-app/**"
       - ".github/workflows/android-build.yml"
