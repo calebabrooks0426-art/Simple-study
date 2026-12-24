@@ -21,6 +21,7 @@ fun PersonalizationScreen(
     preferences: SharedPreferences,
     onBack: () -> Unit
 ) {
+    val colors = SimpleStudyColors
     var country by remember { mutableStateOf(preferences.getString("learning_country", "") ?: "") }
     var stateProvince by remember { mutableStateOf(preferences.getString("learning_state_province", "") ?: "") }
     var city by remember { mutableStateOf(preferences.getString("learning_city", "") ?: "") }
@@ -76,12 +77,12 @@ fun PersonalizationScreen(
             .apply()
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(Color(0xFF2563EB)).padding(18.dp)) {
-            Text("‹  Back to Simple Study", color = Color.White, modifier = Modifier.clickable { onBack() })
+    Column(Modifier.fillMaxSize().background(colors.Page)) {
+        Column(Modifier.fillMaxWidth().background(colors.Navy).padding(18.dp)) {
+            Text("‹  Back to Simple Study", color = colors.Surface, modifier = Modifier.clickable { onBack() })
             Spacer(Modifier.height(10.dp))
-            Text("Personalize Your Learning", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Optional settings. You can change them whenever you want.", color = Color.White.copy(alpha = .92f))
+            Text("Personalize Your Learning", color = colors.Surface, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Optional settings. You can change them whenever you want.", color = colors.Surface.copy(alpha = .92f))
         }
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -90,10 +91,10 @@ fun PersonalizationScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Learning location and curriculum", style = MaterialTheme.typography.titleLarge, color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                    Text("Learning location and curriculum", style = MaterialTheme.typography.titleLarge, color = colors.Navy, fontWeight = FontWeight.Bold)
                     TextButton(onClick = { showTutorial = true }) { Text("How it works") }
                 }
-                Text("Add as much or as little as you want. City, county, district, and school are optional; you can type a name manually when a verified suggestion is unavailable.", color = Color(0xFF64748B))
+                Text("Add as much or as little as you want. City, county, district, and school are optional; you can type a name manually when a verified suggestion is unavailable.", color = colors.MutedText)
             }
             item {
                 Box {
@@ -163,7 +164,7 @@ fun PersonalizationScreen(
                 cityMatch?.let { match ->
                     Text(
                         "Verified suggestion available: ${match.county} • ${match.district}. Choose the suggestion to fill blank fields; you can still edit them.",
-                        color = Color(0xFF64748B),
+                        color = colors.MutedText,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -179,15 +180,15 @@ fun PersonalizationScreen(
                 OutlinedTextField(curriculum, { curriculum = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("Curriculum or program (optional)") }, singleLine = true)
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = colors.Surface), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        Text("Curriculum-based learning", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
-                        Text("When a verified standards dataset is available, Simple Study should prefer district-specific standards, then clearly fall back to verified state/provincial standards or your uploaded school curriculum materials. This build does not yet include verified district curriculum maps for most locations, so it will disclose that limitation rather than invent requirements.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        Text("Curriculum-based learning", color = colors.Navy, fontWeight = FontWeight.Bold)
+                        Text("When a verified standards dataset is available, Simple Study should prefer district-specific standards, then clearly fall back to verified state/provincial standards or your uploaded school curriculum materials. This build does not yet include verified district curriculum maps for most locations, so it will disclose that limitation rather than invent requirements.", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(6.dp))
-                        Text("Automatic curriculum alignment", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
-                        Text("When enabled, location and learning level are used as defaults where verified information supports them. You can still customize individual subjects below.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        Text("Automatic curriculum alignment", color = colors.Navy, fontWeight = FontWeight.Bold)
+                        Text("When enabled, location and learning level are used as defaults where verified information supports them. You can still customize individual subjects below.", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (automatic) "Automatic settings enabled" else "Manual subject settings", color = Color(0xFF334155))
+                            Text(if (automatic) "Automatic settings enabled" else "Manual subject settings", color = colors.Text)
                             Switch(checked = automatic, onCheckedChange = { automatic = it; saveGlobal() })
                         }
                         TextButton(onClick = {
@@ -199,16 +200,16 @@ fun PersonalizationScreen(
                 }
             }
             item {
-                Text("Subject-level learning targets", style = MaterialTheme.typography.titleLarge, color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
-                Text("Set a different grade or level for each subject. Changing one subject does not change the others.", color = Color(0xFF64748B))
+                Text("Subject-level learning targets", style = MaterialTheme.typography.titleLarge, color = colors.Navy, fontWeight = FontWeight.Bold)
+                Text("Set a different grade or level for each subject. Changing one subject does not change the others.", color = colors.MutedText)
             }
             items(subjectNames.filterNot { it == "Driver's Permit" }) { subject ->
                 var subjectGrade by remember(subject) {
                     mutableStateOf(preferences.getString("learning_subject_grade_$subject", "") ?: "")
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = colors.Surface), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        Text(subject, color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
+                        Text(subject, color = colors.Navy, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = subjectGrade,
                             onValueChange = {
@@ -220,18 +221,18 @@ fun PersonalizationScreen(
                             placeholder = { Text("Use general level: $grade") },
                             singleLine = true
                         )
-                        Text("Leave blank to use your general learning level.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                        Text("Leave blank to use your general learning level.", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
             item {
                 if (!isElementary) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = colors.Surface), shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                            Text("Driver's Ed Class", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
-                            Text("This is separate from your regular academic grade and does not change the Driver's Permit subject folder.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
+                            Text("Driver's Ed Class", color = colors.Navy, fontWeight = FontWeight.Bold)
+                            Text("This is separate from your regular academic grade and does not change the Driver's Permit subject folder.", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("I am currently taking Driver's Ed", modifier = Modifier.weight(1f), color = Color(0xFF334155))
+                                Text("I am currently taking Driver's Ed", modifier = Modifier.weight(1f), color = colors.Text)
                                 Checkbox(checked = driverEdClass, onCheckedChange = { driverEdClass = it; saveGlobal() })
                             }
                         }
@@ -239,10 +240,10 @@ fun PersonalizationScreen(
                 }
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EFFF)), shape = RoundedCornerShape(14.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = colors.LightBlue), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("Your choices stay editable", color = Color(0xFF1E3A8A), fontWeight = FontWeight.Bold)
-                        Text("You can skip personalization, leave fields blank, or return here later. Changing these settings does not delete your study materials or learning progress.", color = Color(0xFF475569))
+                        Text("Your choices stay editable", color = colors.Navy, fontWeight = FontWeight.Bold)
+                        Text("You can skip personalization, leave fields blank, or return here later. Changing these settings does not delete your study materials or learning progress.", color = colors.MutedText)
                         Button(onClick = onBack, Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Save and return") }
                         TextButton(onClick = onBack, Modifier.fillMaxWidth()) { Text("Skip for now") }
                     }
