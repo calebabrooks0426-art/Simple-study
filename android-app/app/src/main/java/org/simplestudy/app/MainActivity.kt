@@ -954,18 +954,19 @@ private fun TextMaterialScreen(file: File, onBack: () -> Unit, onCreateStudySet:
 
 @Composable
 private fun StudySetScreen(file: File, onBack: () -> Unit) {
+    val colors = SimpleStudyColors
     val content by produceState<org.json.JSONObject?>(initialValue = null, file) {
         value = withContext(Dispatchers.IO) {
             runCatching { org.json.JSONObject(file.readText(Charsets.UTF_8)) }.getOrNull()
         }
     }
     var section by remember(file) { mutableStateOf("Flashcards") }
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(StudyBlue).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(colors.Page)) {
+        Column(Modifier.fillMaxWidth().background(colors.Navy).padding(16.dp)) {
             Text("‹ Back to material", color = Color.White, modifier = Modifier.clickable { onBack() })
             Spacer(Modifier.height(8.dp))
             Text("Your Study Set", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(content?.optString("sourceFile").orEmpty(), color = Color.White.copy(alpha = .9f))
+            Text(content?.optString("sourceFile").orEmpty(), color = Color.White.copy(alpha = .84f))
             content?.optJSONObject("curriculumProfile")?.let { profile ->
                 Text(
                     profile.optString("alignmentLimitation"),
@@ -978,10 +979,10 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
         if (content == null) {
             Text("Opening study set…", modifier = Modifier.padding(16.dp))
         } else {
-            Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(Modifier.fillMaxWidth().background(colors.Surface).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 listOf("Flashcards", "Quiz", "Notes", "Glossary").forEach { tab ->
                     TextButton(onClick = { section = tab }) {
-                        Text(tab, color = if (section == tab) StudyBlue else Color.Gray, fontWeight = if (section == tab) FontWeight.Bold else FontWeight.Normal)
+                        Text(tab, color = if (section == tab) colors.Blue else colors.MutedText, fontWeight = if (section == tab) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
@@ -990,15 +991,15 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                 "Flashcards" -> {
                     val cards = root.optJSONArray("flashcards") ?: org.json.JSONArray()
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        item { Text("${cards.length()} flashcards • Tap a card to reveal its answer.", color = Color(0xFF64748B)) }
+                        item { Text("${cards.length()} flashcards • Tap a card to reveal its answer.", color = colors.MutedText) }
                         items(cards.length()) { index ->
                             val card = cards.optJSONObject(index) ?: org.json.JSONObject()
                             var revealed by remember(file, index) { mutableStateOf(false) }
-                            Card(Modifier.fillMaxWidth().clickable { revealed = !revealed }, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Card(Modifier.fillMaxWidth().clickable { revealed = !revealed }, shape = RoundedCornerShape(18.dp), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = colors.Surface)) {
                                 Column(Modifier.padding(16.dp)) {
-                                    Text(if (revealed) "ANSWER" else "QUESTION", color = StudyBlue, fontWeight = FontWeight.Bold)
+                                    Text(if (revealed) "ANSWER" else "QUESTION", color = colors.Blue, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(8.dp))
-                                    Text(if (revealed) card.optString("back") else card.optString("front"), color = DeepBlue)
+                                    Text(if (revealed) card.optString("back") else card.optString("front"), color = colors.Text)
                                     Spacer(Modifier.height(8.dp))
                                     Text("Source PDF page ${card.optString("page")} • Tap to ${if (revealed) "show question" else "reveal answer"}", color = Color(0xFF64748B), style = MaterialTheme.typography.bodySmall)
                                 }
@@ -1016,7 +1017,7 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                             val answer = question.optInt("answerIndex", -1)
                             var selected by remember(file, index) { mutableIntStateOf(-1) }
                             var checked by remember(file, index) { mutableStateOf(false) }
-                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = colors.Surface)) {
                                 Column(Modifier.padding(14.dp)) {
                                     Text("Question ${index + 1}", color = StudyBlue, fontWeight = FontWeight.Bold)
                                     Text(question.optString("question"), color = DeepBlue, fontWeight = FontWeight.SemiBold)
@@ -1024,7 +1025,7 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                                     for (choiceIndex in 0 until choices.length()) {
                                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { selected = choiceIndex; checked = false }) {
                                             RadioButton(selected == choiceIndex, onClick = { selected = choiceIndex; checked = false })
-                                            Text(choices.optString(choiceIndex), modifier = Modifier.weight(1f), color = Color(0xFF334155))
+                                            Text(choices.optString(choiceIndex), modifier = Modifier.weight(1f), color = colors.Text)
                                         }
                                     }
                                     Button(onClick = { checked = true }, enabled = selected >= 0) { Text("Check answer") }
