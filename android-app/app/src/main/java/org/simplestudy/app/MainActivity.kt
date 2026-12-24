@@ -451,35 +451,101 @@ private fun SubjectScreen(
     onMasterRemove: (StudyFile) -> Unit,
     onTrash: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(StudyBlue).padding(18.dp)) {
-            Text("‹  All Subjects", color = Color.White, modifier = Modifier.clickable { onBack() })
-            Spacer(Modifier.height(16.dp))
-            Text("${subject.icon}  ${subject.name}", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(subject.description, color = Color.White.copy(alpha = .9f))
-        }
-        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Study Materials", style = MaterialTheme.typography.titleLarge, color = DeepBlue, fontWeight = FontWeight.Bold)
-            Text("Keep your resources together for this subject.", color = Color(0xFF64748B))
-            Button(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text("＋  Add materials to this subject") }
-            if (subject.key == "Library") {
-                OutlinedButton(onClick = onTrash, modifier = Modifier.fillMaxWidth()) { Text("Recently Removed / Trash") }
+    val colors = SimpleStudyColors
+    Column(
+        Modifier.fillMaxSize().background(colors.Page)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().background(colors.Navy)
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+        ) {
+            Text(
+                "‹  All Subjects",
+                color = Color.White.copy(alpha = 0.88f),
+                modifier = Modifier.clickable { onBack() }
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(54.dp).background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(17.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(subject.icon, style = MaterialTheme.typography.headlineMedium)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(subject.name, color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                    Spacer(Modifier.height(3.dp))
+                    Text(subject.description, color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.bodyMedium)
+                }
             }
-            message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Study Materials", style = MaterialTheme.typography.titleLarge, color = colors.Navy)
+            Text("Keep your resources together for this subject.", color = colors.MutedText)
+            Button(
+                onClick = onImport,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("＋  Add materials to this subject") }
+            if (subject.key == "Library") {
+                OutlinedButton(
+                    onClick = onTrash,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Recently Removed / Trash") }
+            }
+            message?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
             if (files.isEmpty()) {
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(18.dp)) {
-                        Text("Your subject library is ready.", fontWeight = FontWeight.Bold, color = DeepBlue)
-                        Text("Add a PDF, notes, or another study resource to get started.", color = Color(0xFF64748B))
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = colors.Surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Your subject library is ready.", fontWeight = FontWeight.Bold, color = colors.Navy)
+                        Text("Add a PDF, notes, or another study resource to get started.", color = colors.MutedText)
                     }
                 }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(files, key = { it.file.name }) { item ->
-                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(item.file.name, color = DeepBlue, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpen(item) })
-                                Text(if (item.file.extension.equals("pdf", true)) "PDF • Tap the title to open and read" else "Tap to open • Additional reader support coming", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = colors.Surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier.size(42.dp).background(colors.LightBlue, RoundedCornerShape(13.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("📄", style = MaterialTheme.typography.titleLarge)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            item.file.name,
+                                            color = colors.Navy,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable { onOpen(item) }
+                                        )
+                                        Text(
+                                            if (item.file.extension.equals("pdf", true)) "PDF • Tap the title to open and read"
+                                            else "Tap to open • Additional reader support coming",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.MutedText
+                                        )
+                                    }
+                                }
                                 val assignedSubjectNames = allSubjects.filter { it.key in item.subjects }.map { it.name }
                                 Text(
                                     if (subject.key == "Library") {
@@ -487,7 +553,7 @@ private fun SubjectScreen(
                                         else "Master library • Assigned to: ${assignedSubjectNames.joinToString()}"
                                     } else "Assigned to this subject • Original remains in My Study Materials",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF64748B)
+                                    color = colors.MutedText
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     var expanded by remember(item.file.name, subject.key) { mutableStateOf(false) }
@@ -539,7 +605,6 @@ private fun SubjectScreen(
         }
     }
 }
-
 
 @Composable
 private fun RecentlyRemovedScreen(
