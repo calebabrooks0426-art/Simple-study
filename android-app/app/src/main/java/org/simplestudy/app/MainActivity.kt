@@ -1043,7 +1043,7 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                 "Quiz" -> {
                     val questions = root.optJSONArray("questions") ?: org.json.JSONArray()
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        item { Text("${questions.length()} source-based questions. Choose an answer, then check it.", color = colors.MutedText) }
+                        item { Text(if (root.optInt("formatVersion") >= 2) "${questions.length()} source-check questions. These verify whether statements appear in the supplied material; they are not a standards-aligned practice exam." else "${questions.length()} source-based questions. Choose an answer, then check it.", color = colors.MutedText) }
                         items(questions.length()) { index ->
                             val question = questions.optJSONObject(index) ?: org.json.JSONObject()
                             val choices = question.optJSONArray("choices") ?: org.json.JSONArray()
