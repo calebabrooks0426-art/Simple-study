@@ -41,7 +41,7 @@ import java.util.Locale
 private val StudyBlue = SimpleStudyColors.Blue
 private val DeepBlue = SimpleStudyColors.Navy
 private val PageBg = SimpleStudyColors.Page
-private data class Subject(val name: String, val icon: String, val description: String, val key: String)
+private data class Subject(val name: String, val icon: String, val description: String, val key: String, val isBuiltIn: Boolean = true)
 private val subjects = listOf(
     Subject("Driver's Permit", "🚗", "Road signs, rules, and safe driving", "Driving"),
     Subject("Mathematics", "➗", "Build skills one problem at a time", "Math"),
@@ -67,6 +67,34 @@ class MainActivity : ComponentActivity() {
             var showTrash by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf<String?>(null) }
             val materials = remember { mutableStateListOf<StudyFile>() }
+            val subjectList = remember {
+                mutableStateListOf<Subject>().apply {
+                    addAll(subjects)
+                    runCatching {
+                        val saved = org.json.JSONArray(preferences.getString("custom_subjects", "[]") ?: "[]")
+                        for (index in 0 until saved.length()) {
+                            val item = saved.optJSONObject(index) ?: continue
+                            val name = item.optString("name").trim()
+                            val key = item.optString("key").trim()
+                            if (name.isNotBlank() && key.isNotBlank() && none { it.key == key }) {
+                                add(Subject(name, item.optString("icon", "📘"), item.optString("description", "Your custom learning space"), key, false))
+                            }
+                        }
+                    }
+                }
+            }
+
+            fun saveCustomSubjects() {
+                val saved = org.json.JSONArray()
+                subjectList.filterNot { it.isBuiltIn }.forEach { subject ->
+                    saved.put(org.json.JSONObject()
+                        .put("name", subject.name)
+                        .put("icon", subject.icon)
+                        .put("description", subject.description)
+                        .put("key", subject.key))
+                }
+                preferences.edit().putString("custom_subjects", saved.toString()).apply()
+            }
 
             fun refreshLibrary() {
                 materials.clear()
@@ -142,7 +170,7 @@ class MainActivity : ComponentActivity() {
                         }
                         showPersonalization -> {
                             PersonalizationScreen(
-                                subjectNames = subjects.map { it.name },
+                                subjectNames = subjectList.map { it.name },
                                 preferences = preferences,
                                 onBack = { showPersonalization = false }
                             )
@@ -192,7 +220,7 @@ class MainActivity : ComponentActivity() {
                             SubjectScreen(
                                 subject,
                                 if (subject.key == "Library") materials.toList() else materials.filter { subject.key in it.subjects },
-                                subjects,
+                                subjectList.toList(),
                                 message,
                                 onBack = { selectedSubject = null; message = null },
                                 onImport = { importLauncher.launch(arrayOf("*/*")) },
@@ -234,8 +262,39 @@ class MainActivity : ComponentActivity() {
                         }
                         else -> HomeScreen(
                             filesCount = materials.size,
-                            subjects = subjects,
+                            subjects = subjectList.toList(),
                             onSubject = { selectedSubject = it },
+                            onAddSubject = { name, description ->
+                                val normalized = name.trim()
+                                if (normalized.isNotBlank() && subjectList.none { it.name.equals(normalized, true) }) {
+                                    val created = Subject(normalized, "📘", description.trim().ifBlank { "Your custom learning space" }, "custom_${System.currentTimeMillis()}", false)
+                                    subjectList.add(created)
+                                    saveCustomSubjects()
+                                    message = "${created.name} was added."
+                                } else {
+                                    message = if (normalized.isBlank()) "Enter a subject name first." else "A subject with that name already exists."
+                                }
+                            },
+                            onDeleteSubject = { target ->
+                                if (!target.isBuiltIn) {
+                                    libraryFolder.listFiles()?.filter { it.isFile }?.forEach { file ->
+                                        val current = preferences.getStringSet("assignments:${file.name}", null)?.toSet()
+                                            ?: preferences.getString(file.name, null)?.let { legacy -> if (legacy == "Library") emptySet() else setOf(legacy) }
+                                            ?: emptySet()
+                                        if (target.key in current) {
+                                            preferences.edit()
+                                                .putStringSet("assignments:${file.name}", current - target.key)
+                                                .remove(file.name)
+                                                .apply()
+                                        }
+                                    }
+                                    subjectList.removeAll { it.key == target.key && !it.isBuiltIn }
+                                    saveCustomSubjects()
+                                    selectedSubject = null
+                                    refreshLibrary()
+                                    message = "${target.name} was deleted. Your master materials, original files, generated study sets, and other progress were kept."
+                                }
+                            },
                             onPersonalize = { showPersonalization = true },
                             onLibrary = {
                                 selectedSubject = Subject("My Study Materials", "📂", "All your imported learning resources", "Library")
@@ -284,11 +343,18 @@ private fun HomeScreen(
     filesCount: Int,
     subjects: List<Subject>,
     onSubject: (Subject) -> Unit,
+    onAddSubject: (String, String) -> Unit,
+    onDeleteSubject: (Subject) -> Unit,
     onPersonalize: () -> Unit,
     onLibrary: () -> Unit,
     onImport: () -> Unit
 ) {
     val colors = SimpleStudyColors
+    var showAddSubject by remember { mutableStateOf(false) }
+    var newSubjectName by remember { mutableStateOf("") }
+    var newSubjectDescription by remember { mutableStateOf("") }
+    var pendingDeleteSubject by remember { mutableStateOf<Subject?>(null) }
+    var finalDeleteSubject by remember { mutableStateOf<Subject?>(null) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp),
@@ -378,7 +444,15 @@ private fun HomeScreen(
                 Text("${subjects.size} subjects", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
             }
         }
-        items(subjects) { subject ->
+        item {
+            OutlinedButton(
+                onClick = { showAddSubject = true },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("＋  Create a subject") }
+        }
+        items(subjects, key = { it.key }) { subject ->
+            var menuExpanded by remember(subject.key) { mutableStateOf(false) }
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).clickable { onSubject(subject) },
                 shape = RoundedCornerShape(20.dp),
@@ -399,7 +473,19 @@ private fun HomeScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(subject.description, color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("›", color = colors.Blue, style = MaterialTheme.typography.headlineMedium)
+                    if (!subject.isBuiltIn) {
+                        Box {
+                            TextButton(onClick = { menuExpanded = true }) { Text("Manage") }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Delete subject") },
+                                    onClick = { menuExpanded = false; pendingDeleteSubject = subject }
+                                )
+                            }
+                        }
+                    } else {
+                        Text("›", color = colors.Blue, style = MaterialTheme.typography.headlineMedium)
+                    }
                 }
             }
         }
@@ -434,6 +520,72 @@ private fun HomeScreen(
                 color = colors.MutedText, style = MaterialTheme.typography.bodySmall
             )
         }
+    }
+
+    if (showAddSubject) {
+        AlertDialog(
+            onDismissRequest = { showAddSubject = false },
+            title = { Text("Create a subject") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newSubjectName,
+                        onValueChange = { newSubjectName = it },
+                        label = { Text("Subject name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newSubjectDescription,
+                        onValueChange = { newSubjectDescription = it },
+                        label = { Text("Description (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 3
+                    )
+                    Text("Your new subject is private to this app on this device.", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onAddSubject(newSubjectName, newSubjectDescription)
+                    newSubjectName = ""
+                    newSubjectDescription = ""
+                    showAddSubject = false
+                }) { Text("Create subject") }
+            },
+            dismissButton = { TextButton(onClick = { showAddSubject = false }) { Text("Cancel") } }
+        )
+    }
+
+    pendingDeleteSubject?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteSubject = null },
+            title = { Text("Are you sure you want to delete this subject?") },
+            text = { Text("You are choosing to delete \"${target.name}\". This cannot be undone. Your master materials, original files, generated study sets, and other learning progress will be kept. Only this subject and its assignments will be removed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    finalDeleteSubject = target
+                    pendingDeleteSubject = null
+                }) { Text("Continue") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteSubject = null }) { Text("Cancel") } }
+        )
+    }
+
+    finalDeleteSubject?.let { target ->
+        AlertDialog(
+            onDismissRequest = { finalDeleteSubject = null },
+            title = { Text("Confirm subject deletion") },
+            text = { Text("Please confirm one more time: delete \"${target.name}\" and remove only its subject assignments?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteSubject(target)
+                    finalDeleteSubject = null
+                }) { Text("Confirm Delete") }
+            },
+            dismissButton = { TextButton(onClick = { finalDeleteSubject = null }) { Text("Cancel") } }
+        )
     }
 }
 
