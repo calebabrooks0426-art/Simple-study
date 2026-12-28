@@ -97,8 +97,26 @@ fun PersonalizationScreen(
                         label = { Text("Country (search or type)") },
                         singleLine = true
                     )
-                    val matchingCountries = if (country.trim().length >= 1) {
-                        countryOptions.filter { it.contains(country.trim(), ignoreCase = true) }.take(8)
+                    val countryQuery = country.trim()
+                    val countryAliases = mapOf(
+                        "america" to "United States",
+                        "united states of america" to "United States",
+                        "usa" to "United States",
+                        "u.s.a." to "United States",
+                        "us" to "United States",
+                        "u.s." to "United States",
+                        "uk" to "United Kingdom",
+                        "great britain" to "United Kingdom",
+                        "britain" to "United Kingdom",
+                        "uae" to "United Arab Emirates",
+                        "south korea" to "Korea, Republic of",
+                        "north korea" to "Korea, Democratic People's Republic of"
+                    )
+                    val aliasMatch = countryAliases.entries.firstOrNull { it.key.equals(countryQuery, ignoreCase = true) }?.value
+                    val matchingCountries = if (countryQuery.isNotBlank()) {
+                        (listOfNotNull(aliasMatch) + countryOptions.filter { it.startsWith(countryQuery, ignoreCase = true) } +
+                            countryOptions.filter { it.contains(countryQuery, ignoreCase = true) })
+                            .distinct().take(8)
                     } else emptyList()
                     if (showCountrySuggestions && matchingCountries.isNotEmpty()) {
                         Card(
