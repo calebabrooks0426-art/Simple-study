@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
@@ -22,6 +23,7 @@ fun PersonalizationScreen(
     onBack: () -> Unit
 ) {
     val colors = SimpleStudyColors
+    val context = LocalContext.current
     var country by remember { mutableStateOf(preferences.getString("learning_country", "") ?: "") }
     var stateProvince by remember { mutableStateOf(preferences.getString("learning_state_province", "") ?: "") }
     var city by remember { mutableStateOf(preferences.getString("learning_city", "") ?: "") }
@@ -42,24 +44,14 @@ fun PersonalizationScreen(
     var citySuggestionExpanded by remember { mutableStateOf(false) }
     val cityMatch = LocationSuggestions.forCity(stateProvince, city)
     val countryOptions = remember {
-        Locale.getISOCountries().map { Locale("", it).getDisplayCountry(Locale.getDefault()) }.distinct().sorted()
+        (Locale.getISOCountries().map { Locale("", it).getDisplayCountry(Locale.ENGLISH) } + "Kosovo")
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
     }
-    val regionOptions = when (country.lowercase()) {
-        "united states", "united states of america", "usa", "us" -> listOf(
-            "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware",
-            "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky",
-            "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi",
-            "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico",
-            "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania",
-            "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont",
-            "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming", "District of Columbia"
-        )
-        "canada" -> listOf(
-            "Alberta", "British Columbia", "Manitoba", "New Brunswick", "Newfoundland and Labrador",
-            "Northwest Territories", "Nova Scotia", "Nunavut", "Ontario", "Prince Edward Island",
-            "Quebec", "Saskatchewan", "Yukon"
-        )
-        else -> emptyList()
+    val allSubdivisions = remember(context) { LocationCatalog.load(context) }
+    val regionOptions = remember(country, allSubdivisions) {
+        LocationCatalog.forCountry(allSubdivisions, country).map { it.displayName }
     }
 
     fun saveGlobal() {
