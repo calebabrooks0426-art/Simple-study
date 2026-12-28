@@ -37,8 +37,8 @@ fun PersonalizationScreen(
         normalizedGrade == "k" || normalizedGrade.matches(Regex("(grade\\s*)?[1-5]")) ||
         normalizedGrade.matches(Regex("[1-5](st|nd|rd|th)\\s+grade"))
     var showTutorial by remember { mutableStateOf(false) }
-    var countryMenuExpanded by remember { mutableStateOf(false) }
-    var regionMenuExpanded by remember { mutableStateOf(false) }
+    var showCountrySuggestions by remember { mutableStateOf(false) }
+    var showRegionSuggestions by remember { mutableStateOf(false) }
     var citySuggestionExpanded by remember { mutableStateOf(false) }
     val cityMatch = LocationSuggestions.forCity(stateProvince, city)
     val countryOptions = remember {
@@ -97,41 +97,98 @@ fun PersonalizationScreen(
                 Text("Add as much or as little as you want. City, county, district, and school are optional; you can type a name manually when a verified suggestion is unavailable.", color = colors.MutedText)
             }
             item {
-                Box {
+                Column {
                     OutlinedTextField(
-                        country,
-                        { country = it; countryMenuExpanded = true; saveGlobal() },
-                        Modifier.fillMaxWidth(),
+                        value = country,
+                        onValueChange = { country = it; showCountrySuggestions = true; saveGlobal() },
+                        modifier = Modifier.fillMaxWidth(),
                         label = { Text("Country (search or type)") },
                         singleLine = true
                     )
-                    DropdownMenu(expanded = countryMenuExpanded, onDismissRequest = { countryMenuExpanded = false }) {
-                        countryOptions.filter { country.isBlank() || it.contains(country, true) }.take(12).forEach { option ->
-                            DropdownMenuItem(text = { Text(option) }, onClick = {
-                                country = option
-                                countryMenuExpanded = false
-                                saveGlobal()
-                            })
+                    val matchingCountries = if (country.trim().length >= 1) {
+                        countryOptions.filter { it.contains(country.trim(), ignoreCase = true) }.take(8)
+                    } else emptyList()
+                    if (showCountrySuggestions && matchingCountries.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = colors.Surface),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(Modifier.padding(vertical = 4.dp)) {
+                                matchingCountries.forEach { option ->
+                                    TextButton(
+                                        onClick = {
+                                            if (!country.equals(option, true)) {
+                                                stateProvince = ""
+                                                city = ""
+                                                county = ""
+                                                district = ""
+                                                school = ""
+                                            }
+                                            country = option
+                                            showCountrySuggestions = false
+                                            saveGlobal()
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(option, modifier = Modifier.fillMaxWidth(), color = colors.Text)
+                                    }
+                                }
+                            }
                         }
                     }
+                    Text(
+                        "Type freely; suggestions narrow as you enter letters. Selecting a different country clears old region and school-location values so they are not carried into the new country.",
+                        color = colors.MutedText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
-                Box {
+                Column {
                     OutlinedTextField(
-                        stateProvince,
-                        { stateProvince = it; regionMenuExpanded = true; saveGlobal() },
-                        Modifier.fillMaxWidth(),
+                        value = stateProvince,
+                        onValueChange = { stateProvince = it; showRegionSuggestions = true; saveGlobal() },
+                        modifier = Modifier.fillMaxWidth(),
                         label = { Text("State / Province / Region (search or type)") },
                         singleLine = true
                     )
-                    DropdownMenu(expanded = regionMenuExpanded, onDismissRequest = { regionMenuExpanded = false }) {
-                        regionOptions.filter { stateProvince.isBlank() || it.contains(stateProvince, true) }.take(12).forEach { option ->
-                            DropdownMenuItem(text = { Text(option) }, onClick = {
-                                stateProvince = option
-                                regionMenuExpanded = false
-                                saveGlobal()
-                            })
+                    val matchingRegions = if (stateProvince.trim().length >= 1) {
+                        regionOptions.filter { it.contains(stateProvince.trim(), ignoreCase = true) }.take(8)
+                    } else emptyList()
+                    if (showRegionSuggestions && matchingRegions.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = colors.Surface),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(Modifier.padding(vertical = 4.dp)) {
+                                matchingRegions.forEach { option ->
+                                    TextButton(
+                                        onClick = {
+                                            stateProvince = option
+                                            showRegionSuggestions = false
+                                            saveGlobal()
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(option, modifier = Modifier.fillMaxWidth(), color = colors.Text)
+                                    }
+                                }
+                            }
                         }
+                    }
+                    if (regionOptions.isEmpty()) {
+                        Text(
+                            "No offline region suggestions are bundled for this country yet. You can still enter any state, province, territory, or region manually.",
+                            color = colors.MutedText,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        Text(
+                            "Suggestions are available for the currently bundled region list. You can always type a location manually.",
+                            color = colors.MutedText,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
