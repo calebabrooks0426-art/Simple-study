@@ -11,6 +11,7 @@ on:
       - simple-study-build50
       - simple-study-build51
       - simple-study-design-v1
+      - simple-study-build94
     paths:
       - "android-app/**"
       - ".github/workflows/android-build.yml"
