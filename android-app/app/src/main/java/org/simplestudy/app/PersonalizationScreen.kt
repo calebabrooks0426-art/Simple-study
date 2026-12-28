@@ -177,7 +177,7 @@ fun PersonalizationScreen(
                         )
                     } else {
                         Text(
-                            "Suggestions are available for the currently bundled region list. You can always type a location manually.",
+                            "Offline suggestions use an ISO 3166-2 reference catalog. They are suggestions, not official validation, and may not include every local administrative unit. You can always type a location manually.",
                             color = colors.MutedText,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -218,11 +218,11 @@ fun PersonalizationScreen(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(county, { county = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("County (optional; type if not listed)") }, singleLine = true)
+                OutlinedTextField(county, { county = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("County / equivalent area (optional)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(district, { district = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School district (optional; type if not listed)") }, singleLine = true)
+                OutlinedTextField(district, { district = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School district / education authority (optional)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(school, { school = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School (optional)") }, singleLine = true)
+                OutlinedTextField(school, { school = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("School / institution (optional)") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(grade, { grade = it; saveGlobal() }, Modifier.fillMaxWidth(), label = { Text("General grade / learning level") }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
