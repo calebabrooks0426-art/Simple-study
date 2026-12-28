@@ -713,6 +713,7 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
     var extractedText by remember(file) { mutableStateOf<String?>(null) }
     var extractedPageRange by remember(file) { mutableStateOf("") }
     var extractionError by remember(file) { mutableStateOf<String?>(null) }
+    var extractionNotice by remember(file) { mutableStateOf<String?>(null) }
     var saveConfirmation by remember(file) { mutableStateOf<String?>(null) }
     val pageCount by produceState<Int?>(initialValue = null, file) {
         value = withContext(Dispatchers.IO) {
@@ -801,16 +802,21 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
                         scope.launch {
                             extractingText = true
                             extractionError = null
+                            extractionNotice = null
                             extractedText = null
                             try {
-                                val text = withContext(Dispatchers.IO) {
-                                    PdfTextExtractor.extractPageRange(context, file, start, end)
+                                val result = withContext(Dispatchers.IO) {
+                                    PdfTextExtractor.extractPageRangeWithReport(context, file, start, end)
                                 }
-                                if (text.isBlank()) {
-                                    extractionError = "No selectable text was found on pages $start–$end. These pages may be scanned images or contain no text. OCR support is planned."
+                                if (result.pagesWithoutText.isNotEmpty()) {
+                                    extractionNotice = "No selectable text was detected on PDF pages: ${result.pagesWithoutText.joinToString(", ")}. These pages may be scanned images or contain no text. They were not included in the extracted study content; OCR support is planned."
+                                }
+                                if (result.text.isBlank()) {
+                                    extractionError = extractionNotice
+                                        ?: "No selectable text was found on pages $start–$end. These pages may be scanned images or contain no text. OCR support is planned."
                                 } else {
                                     extractedPageRange = "Pages $start–$end"
-                                    extractedText = text
+                                    extractedText = result.text
                                 }
                             } catch (error: Exception) {
                                 extractionError = error.message ?: "Text extraction could not be completed."
@@ -836,6 +842,14 @@ private fun PdfReaderScreen(file: File, onBack: () -> Unit, onSaveExtracted: (St
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())
                     ) {
+                        extractionNotice?.let { notice ->
+                            Text(
+                                notice,
+                                color = colors.Error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
                         Text(text)
                     }
                 }
