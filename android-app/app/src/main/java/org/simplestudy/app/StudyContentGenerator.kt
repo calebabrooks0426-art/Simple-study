@@ -14,7 +14,7 @@ import java.util.Locale
  */
 object StudyContentGenerator {
     private data class SourceSentence(val text: String, val page: String)
-    private data class SourceDefinition(val term: String, val definition: String, val page: String)
+    private data class SourceDefinition(val term: String, val definition: String, val page: String, val sourceText: String)
 
     fun createStudySet(
         sourceFile: File,
@@ -48,19 +48,15 @@ object StudyContentGenerator {
                 .put("gradeBand", gradeBand)
                 .put("cardType", "source_definition"))
         }
-        sentences.forEach { item ->
-            val definition = definitions.firstOrNull {
-                it.page == item.page && item.text.contains(it.term, ignoreCase = true)
-            }
-            if (definition == null) {
-                flashcards.put(JSONObject()
+        val definitionSourceTexts = definitions.map { it.sourceText }.toSet()
+        sentences.filterNot { it.text in definitionSourceTexts }.forEach { item ->
+            flashcards.put(JSONObject()
                     .put("front", recallPrompt(subjectName, gradeBand) + "\n\n" + item.text)
                     .put("back", item.text)
                     .put("page", item.page)
                     .put("learningLevel", learningLevel)
                     .put("gradeBand", gradeBand)
                     .put("cardType", "source_recall"))
-            }
         }
 
         // Exact-source support checks replace fabricated, unrelated distractors.
@@ -160,7 +156,7 @@ object StudyContentGenerator {
                 .map { it.trim().trim('-', '•', '▪', ' ') }
                 .filter { it.length >= 20 && it.count { char -> char.isLetter() } >= 12 }
                 .forEach { sentence ->
-                    val key = sentence.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+                    val key = page + "|" + sentence.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
                     if (seen.add(key)) result.add(SourceSentence(sentence, page))
                 }
         }
@@ -182,7 +178,7 @@ object StudyContentGenerator {
             if (term.length !in 2..70 || definition.length < 12) return@mapNotNull null
             val key = term.lowercase(Locale.ROOT)
             if (!seen.add(key)) return@mapNotNull null
-            SourceDefinition(term, definition, source.page)
+            SourceDefinition(term, definition, source.page, source.text)
         }
     }
 }
