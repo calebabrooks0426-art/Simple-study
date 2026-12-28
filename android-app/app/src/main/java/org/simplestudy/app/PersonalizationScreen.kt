@@ -111,8 +111,8 @@ fun PersonalizationScreen(
                         "great britain" to "United Kingdom",
                         "britain" to "United Kingdom",
                         "uae" to "United Arab Emirates",
-                        "south korea" to "Korea, Republic of",
-                        "north korea" to "Korea, Democratic People's Republic of"
+                        "south korea" to "South Korea",
+                        "north korea" to "North Korea"
                     )
                     val aliasMatch = countryAliases.entries.firstOrNull { it.key.equals(countryQuery, ignoreCase = true) }?.value
                     val matchingCountries = if (countryQuery.isNotBlank()) {
@@ -168,7 +168,8 @@ fun PersonalizationScreen(
                         singleLine = true
                     )
                     val matchingRegions = if (stateProvince.trim().length >= 1) {
-                        regionOptions.filter { it.contains(stateProvince.trim(), ignoreCase = true) }.take(8)
+                        (regionOptions.filter { it.startsWith(stateProvince.trim(), ignoreCase = true) } +
+                            regionOptions.filter { it.contains(stateProvince.trim(), ignoreCase = true) }).distinct().take(8)
                     } else if (showRegionSuggestions) regionOptions else emptyList()
                     TextButton(onClick = { showRegionSuggestions = !showRegionSuggestions }) {
                         Text(if (showRegionSuggestions) "Hide region list" else "Browse regions")
