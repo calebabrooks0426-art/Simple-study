@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -117,14 +119,17 @@ fun PersonalizationScreen(
                         (listOfNotNull(aliasMatch) + countryOptions.filter { it.startsWith(countryQuery, ignoreCase = true) } +
                             countryOptions.filter { it.contains(countryQuery, ignoreCase = true) })
                             .distinct().take(8)
-                    } else emptyList()
+                    } else if (showCountrySuggestions) countryOptions else emptyList()
+                    TextButton(onClick = { showCountrySuggestions = !showCountrySuggestions }) {
+                        Text(if (showCountrySuggestions) "Hide country list" else "Browse countries")
+                    }
                     if (showCountrySuggestions && matchingCountries.isNotEmpty()) {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
                             colors = CardDefaults.cardColors(containerColor = colors.Surface),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Column(Modifier.padding(vertical = 4.dp)) {
+                            Column(Modifier.padding(vertical = 4.dp).verticalScroll(rememberScrollState())) {
                                 matchingCountries.forEach { option ->
                                     TextButton(
                                         onClick = {
@@ -164,14 +169,17 @@ fun PersonalizationScreen(
                     )
                     val matchingRegions = if (stateProvince.trim().length >= 1) {
                         regionOptions.filter { it.contains(stateProvince.trim(), ignoreCase = true) }.take(8)
-                    } else emptyList()
+                    } else if (showRegionSuggestions) regionOptions else emptyList()
+                    TextButton(onClick = { showRegionSuggestions = !showRegionSuggestions }) {
+                        Text(if (showRegionSuggestions) "Hide region list" else "Browse regions")
+                    }
                     if (showRegionSuggestions && matchingRegions.isNotEmpty()) {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
                             colors = CardDefaults.cardColors(containerColor = colors.Surface),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Column(Modifier.padding(vertical = 4.dp)) {
+                            Column(Modifier.padding(vertical = 4.dp).verticalScroll(rememberScrollState())) {
                                 matchingRegions.forEach { option ->
                                     TextButton(
                                         onClick = {
