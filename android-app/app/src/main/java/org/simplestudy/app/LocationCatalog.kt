@@ -42,8 +42,10 @@ object LocationCatalog {
     fun forCountry(all: List<Subdivision>, countryName: String): List<Subdivision> {
         val code = countryCodeFor(countryName) ?: return emptyList()
         val matching = all.filter { it.countryCode.equals(code, ignoreCase = true) }
-        val principal = matching.filter { it.parentCode.isBlank() }
-        return (if (principal.isNotEmpty()) principal else matching)
+        // Keep every subdivision in the selected country. Some ISO entries
+        // are nested (for example, territories or dependent administrative
+        // areas); filtering to parentCode == blank silently hid valid choices.
+        return matching
             .distinctBy { it.code }
             .sortedBy { it.displayName.lowercase(Locale.ROOT) }
     }
