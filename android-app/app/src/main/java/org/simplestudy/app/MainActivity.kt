@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
             var openedMaterialSubject by remember { mutableStateOf("General") }
             var openedStudySet by remember { mutableStateOf<File?>(null) }
             var showPersonalization by remember { mutableStateOf(false) }
+            var showLearnSomethingNew by remember { mutableStateOf(false) }
             var showTrash by remember { mutableStateOf(false) }
             var message by remember { mutableStateOf<String?>(null) }
             val materials = remember { mutableStateListOf<StudyFile>() }
@@ -173,6 +174,12 @@ class MainActivity : ComponentActivity() {
                                 subjectNames = subjectList.map { it.name },
                                 preferences = preferences,
                                 onBack = { showPersonalization = false }
+                            )
+                        }
+                        showLearnSomethingNew -> {
+                            LearnSomethingNewScreen(
+                                preferences = preferences,
+                                onBack = { showLearnSomethingNew = false }
                             )
                         }
                         openedStudySet != null -> {
@@ -299,7 +306,8 @@ class MainActivity : ComponentActivity() {
                             onLibrary = {
                                 selectedSubject = Subject("My Study Materials", "📂", "All your imported learning resources", "Library")
                             },
-                            onImport = { importLauncher.launch(arrayOf("*/*")) }
+                            onImport = { importLauncher.launch(arrayOf("*/*")) },
+                            onLearnSomethingNew = { showLearnSomethingNew = true }
                         )
                     }
                 }
@@ -347,7 +355,8 @@ private fun HomeScreen(
     onDeleteSubject: (Subject) -> Unit,
     onPersonalize: () -> Unit,
     onLibrary: () -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    onLearnSomethingNew: () -> Unit
 ) {
     val colors = SimpleStudyColors
     var showAddSubject by remember { mutableStateOf(false) }
@@ -398,6 +407,25 @@ private fun HomeScreen(
                         Spacer(Modifier.width(10.dp))
                         Text("Add study materials", fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.weight(1f))
+                        Text("›", color = colors.Blue, style = MaterialTheme.typography.headlineSmall)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    color = colors.LightGold, contentColor = colors.Navy,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onLearnSomethingNew() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("✨", style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Learn Something New", fontWeight = FontWeight.SemiBold)
+                            Text("Start a lesson without uploading a file.", style = MaterialTheme.typography.bodySmall)
+                        }
                         Text("›", color = colors.Blue, style = MaterialTheme.typography.headlineSmall)
                     }
                 }
