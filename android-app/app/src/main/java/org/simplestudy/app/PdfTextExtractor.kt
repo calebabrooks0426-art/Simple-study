@@ -67,7 +67,7 @@ object PdfTextExtractor {
 
             val output = StringBuilder()
             val pagesWithText = mutableListOf<Int>()
-            val pagesWithoutText = mutableListOf()
+            val pagesWithoutText = mutableListOf<Int>()
 
             for (pageNumber in startPage..endPage) {
                 val stripper = PDFTextStripper().apply {
