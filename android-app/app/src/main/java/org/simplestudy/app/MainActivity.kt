@@ -990,6 +990,24 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                     maxLines = 3
                 )
             }
+            content?.optJSONObject("coverage")?.let { coverage ->
+                val representedPages = coverage.optJSONArray("pagesRepresented")?.length() ?: 0
+                Text(
+                    "Coverage: ${coverage.optInt("extractedSentenceCount")} readable source statements • " +
+                        "$representedPages pages represented. Notes include all readable statements supplied to the generator.",
+                    color = Color.White.copy(alpha = .92f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                val limitations = coverage.optJSONArray("limitations")
+                if (limitations != null && limitations.length() > 0) {
+                    Text(
+                        limitations.optString(0),
+                        color = Color.White.copy(alpha = .78f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 3
+                    )
+                }
+            }
         }
         if (content == null) {
             Text("Opening study set…", modifier = Modifier.padding(16.dp))
@@ -1016,7 +1034,7 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                                     Spacer(Modifier.height(8.dp))
                                     Text(if (revealed) card.optString("back") else card.optString("front"), color = colors.Text)
                                     Spacer(Modifier.height(8.dp))
-                                    Text("Source PDF page ${card.optString("page")} • Tap to ${if (revealed) "show question" else "reveal answer"}", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
+                                    Text("Source page ${card.optString("page")} • Tap to ${if (revealed) "show question" else "reveal answer"}", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -1047,7 +1065,7 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                                     if (checked) {
                                         Text(if (selected == answer) "Correct!" else "Not quite. Review the source answer below.", color = if (selected == answer) Color(0xFF15803D) else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                                         Text(question.optString("explanation"), color = colors.Text)
-                                        Text("Source PDF page ${question.optString("page")}", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
+                                        Text("Source page ${question.optString("page")}", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -1062,7 +1080,7 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                             Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                                 Column(Modifier.padding(14.dp)) {
                                     Text(note.optString("text"), color = colors.Text)
-                                    Text("Source PDF page ${note.optString("page")}", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
+                                    Text("Source page ${note.optString("page")}", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -1078,7 +1096,7 @@ private fun StudySetScreen(file: File, onBack: () -> Unit) {
                                 Column(Modifier.padding(14.dp)) {
                                     Text(term.optString("term"), color = colors.Blue, fontWeight = FontWeight.Bold)
                                     Text(term.optString("explanation"), color = colors.Text)
-                                    Text("Source PDF page ${term.optString("page")}", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
+                                    Text("Source page ${term.optString("page")}", color = colors.MutedText, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
