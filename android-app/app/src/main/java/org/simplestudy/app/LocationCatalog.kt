@@ -53,6 +53,10 @@ object LocationCatalog {
         val aliases = mapOf(
             "US" to "US",
             "USA" to "US",
+            "U.S." to "US",
+            "U.S.A." to "US",
+            "America" to "US",
+            "United States" to "US",
             "United States of America" to "US",
             "UK" to "GB",
             "UAE" to "AE",
